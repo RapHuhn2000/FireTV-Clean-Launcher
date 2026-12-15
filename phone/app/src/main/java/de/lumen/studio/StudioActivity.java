@@ -293,7 +293,8 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         ipBox.setHint("192.168.178.50");
         ipBox.setHintTextColor(0x66EFF3FF);
         ipBox.setTextColor(TEXT);
-        ipBox.setInputType(InputType.TYPE_CLASS_PHONE);
+        // Normale Tastatur (mit Punkt-Taste), ohne Autokorrektur; die Zahlentastatur mancher Handys hat nur ein Komma.
+        ipBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         ipBox.setSingleLine();
         ipBox.setBackground(rounded(FIELD, 10));
         ipBox.setPadding(dp(12), dp(10), dp(12), dp(10));
@@ -807,7 +808,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
     // ------------------------------------------------------------------ Einstellungen
 
     private void saveSettings() {
-        model.ip = ipBox.getText().toString().trim();
+        model.ip = ip();
         model.home = homeSwitch.isChecked();
         model.raphlex = raphlexSwitch.isChecked();
         model.save(designFile);
@@ -882,7 +883,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         });
     }
 
-    private String ip() { return ipBox.getText().toString().trim(); }
+    private String ip() { return ipBox.getText().toString().trim().replace(',', '.').replace(" ", ""); }
 
     private File launcherApk() throws IOException {
         File apk = new File(getCacheDir(), "lumen.apk");
