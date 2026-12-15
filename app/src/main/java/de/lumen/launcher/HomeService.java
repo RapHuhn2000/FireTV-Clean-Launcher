@@ -2,6 +2,7 @@ package de.lumen.launcher;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -70,6 +71,9 @@ public final class HomeService extends AccessibilityService {
     private View cover;
     private WindowManager.LayoutParams coverParams;
     private long coverPicture = -1;
+    /** Die Abdeckung blendet sanft aus, damit die Kacheln nicht hart dazuspringen. */
+    private static final long FADE_OUT_MS = 220;
+    private ValueAnimator fade;
 
     private final Runnable hideCover = new Runnable() {
         @Override
@@ -143,6 +147,10 @@ public final class HomeService extends AccessibilityService {
         HANDLER.removeCallbacksAndMessages(RETRY);
         HANDLER.removeCallbacks(hideCover);
         HANDLER.removeCallbacks(watch);
+        if (fade != null) {
+            fade.cancel();
+            fade = null;
+        }
         if (cover != null) {
             getSystemService(WindowManager.class).removeView(cover);
             cover = null;
@@ -241,22 +249,44 @@ public final class HomeService extends AccessibilityService {
             return;
         }
         HANDLER.removeCallbacks(hideCover);
+        if (fade != null) {
+            fade.cancel();
+            fade = null;
+        }
         if (show) {
             loadCoverPicture();
             HANDLER.postDelayed(hideCover, COVER_LIMIT_MS);
+            applyCoverAlpha(1f);
+            return;
         }
-        float alpha = show ? 1f : 0f;
-        if (coverParams.alpha != alpha) {
-            coverParams.alpha = alpha;
-            if (DELAYS_STARTS) {
-                if (show) {
-                    coverParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-                } else {
-                    coverParams.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-                }
+        if (coverParams.alpha <= 0f) {
+            return;
+        }
+        // Weich ausblenden; ein neues Anzeigen bricht das sofort ab.
+        fade = ValueAnimator.ofFloat(coverParams.alpha, 0f);
+        fade.setDuration(FADE_OUT_MS);
+        fade.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator animation) {
+                applyCoverAlpha((Float) animation.getAnimatedValue());
             }
-            getSystemService(WindowManager.class).updateViewLayout(cover, coverParams);
+        });
+        fade.start();
+    }
+
+    private void applyCoverAlpha(float alpha) {
+        if (cover == null || coverParams.alpha == alpha) {
+            return;
         }
+        coverParams.alpha = alpha;
+        if (DELAYS_STARTS) {
+            if (alpha > 0f) {
+                coverParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            } else {
+                coverParams.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            }
+        }
+        getSystemService(WindowManager.class).updateViewLayout(cover, coverParams);
     }
 
     private void showLauncher() {

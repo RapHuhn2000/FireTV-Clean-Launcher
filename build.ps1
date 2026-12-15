@@ -2,8 +2,8 @@
 param(
     [string]$JdkDir = $env:JAVA_HOME,
     [string]$SdkDir = $env:ANDROID_HOME,
-    [int]$VersionCode = 13,
-    [string]$VersionName = "2.2"
+    [int]$VersionCode = 14,
+    [string]$VersionName = "2.3"
 )
 $ErrorActionPreference = "Stop"
 

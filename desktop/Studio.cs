@@ -176,7 +176,7 @@ namespace LumenStudio
         const string Service = "de.lumen.launcher/de.lumen.launcher.HomeService";
         const string Provider = "content://de.lumen.launcher.config";
         const string Raphlex = "dev.raphuhn2000.raphlex";
-        const int ApkVersion = 13;
+        const int ApkVersion = 14;
         static readonly string[] Palette = { "#3B3F8F", "#5B5FE0", "#12587A", "#0F766E", "#156B37", "#8C1018", "#B3261E", "#9A5B00", "#6441A5", "#2A2F3B" };
 
         public Window Window;
@@ -224,7 +224,7 @@ namespace LumenStudio
         // ------------------------------------------------------------ Updates
 
         // Bei jedem Release erhoehen; muss zum Tag des Releases passen (v2.2 = "2.2").
-        public const string AppVersion = "2.8";
+        public const string AppVersion = "2.9";
         const string Repo = "RapHuhn2000/FireTV-Clean-Launcher";
         string updateApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
         bool testUpdate;   // nur im Selbsttest: lokale Quelle und ohne Rueckfrage
