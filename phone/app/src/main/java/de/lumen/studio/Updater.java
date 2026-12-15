@@ -125,7 +125,7 @@ final class Updater {
     private void start(final String apkUrl, final String sumsUrl) {
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity).setTitle("Installation erlauben")
-                    .setMessage("Damit sich die App selbst aktualisieren darf, muss Android das einmal für „Lumen Studio“ erlauben. Danach noch einmal auf Update suchen tippen.")
+                    .setMessage("Damit sich die App selbst aktualisieren darf, muss Android das einmal für „FireTV Clean Launcher“ erlauben. Danach noch einmal auf Update suchen tippen.")
                     .setPositiveButton("Einstellungen", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int w) {
                             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())));

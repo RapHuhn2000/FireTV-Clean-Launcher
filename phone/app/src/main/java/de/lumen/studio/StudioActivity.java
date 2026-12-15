@@ -280,7 +280,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         scroll.addView(holder);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView title = label("Lumen Studio", 26, TEXT);
+        TextView title = label("FireTV Clean Launcher", 24, TEXT);
         title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         content.addView(title);
         content.addView(label("Startseite für deinen Fire TV", 14, MUTED));

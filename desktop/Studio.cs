@@ -224,7 +224,7 @@ namespace LumenStudio
         // ------------------------------------------------------------ Updates
 
         // Bei jedem Release erhoehen; muss zum Tag des Releases passen (v2.2 = "2.2").
-        public const string AppVersion = "2.4";
+        public const string AppVersion = "2.5";
         const string Repo = "RapHuhn2000/FireTV-Clean-Launcher";
         string updateApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
         bool testUpdate;   // nur im Selbsttest: lokale Quelle und ohne Rueckfrage

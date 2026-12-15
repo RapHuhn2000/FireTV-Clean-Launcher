@@ -34,7 +34,7 @@ final class Stick implements java.io.Closeable {
         if (!ip.matches("\\d{1,3}(\\.\\d{1,3}){3}"))
             throw new AdbClient.AdbException("Bitte eine IP-Adresse wie 192.168.178.50 eingeben.");
         status.say("Verbinde mit " + ip + " \u2026 Beim ersten Mal am Fernseher \u201eImmer zulassen\u201c bestätigen.");
-        return new Stick(AdbClient.connect(ip, key, "Lumen Studio Handy"), status);
+        return new Stick(AdbClient.connect(ip, key, "FireTV Clean Launcher Handy"), status);
     }
 
     String shell(String command) throws IOException { return adb.shell(command); }
