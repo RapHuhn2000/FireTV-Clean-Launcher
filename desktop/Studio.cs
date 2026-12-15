@@ -1,4 +1,4 @@
-// Lumen Studio: Windows-Programm, das die Startseite gestaltet und per ADB auf den Fire TV uebertraegt.
+// FireTV Clean Launcher (Lumen Studio): Windows-Programm, das die Startseite gestaltet und per ADB auf den Fire TV uebertraegt.
 // Wird mit dem in Windows enthaltenen Compiler gebaut (C# 5), siehe build.ps1.
 using System;
 using System.Collections.Generic;
@@ -224,7 +224,7 @@ namespace LumenStudio
         // ------------------------------------------------------------ Updates
 
         // Bei jedem Release erhoehen; muss zum Tag des Releases passen (v2.2 = "2.2").
-        public const string AppVersion = "2.11";
+        public const string AppVersion = "2.12";
         const string Repo = "RapHuhn2000/FireTV-Clean-Launcher";
         string updateApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
         bool testUpdate;   // nur im Selbsttest: lokale Quelle und ohne Rueckfrage
@@ -819,7 +819,7 @@ namespace LumenStudio
             var load = new MenuItem { Header = "Layout laden…" };
             save.Click += delegate
             {
-                var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Layout-Vorlage|*.zip", FileName = "Lumen-Layout.zip", Title = "Layout speichern" };
+                var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Layout-Vorlage|*.zip", FileName = "FireTV-Clean-Launcher-Layout.zip", Title = "Layout speichern" };
                 if (dialog.ShowDialog(Window) != true) return;
                 try { SaveLayout(dialog.FileName); Say("✓ Layout gespeichert. Mit „Layout als Vorlage… → Layout laden“ kannst du es hier oder in der Handy-App wieder öffnen."); }
                 catch (Exception e) { Say("⚠ Speichern nicht möglich: " + e.Message); }
@@ -1098,21 +1098,31 @@ namespace LumenStudio
             {
                 if (!Confirm("Diagnose aufzeichnen?\n\nNach OK hast du 30 Sekunden: Drücke am Fernseher die Home-Taste und warte, bis der Fehler passiert.\n\n" +
                     "Gespeichert werden Gerätemodell, Fire-OS-Version und welche Fenster in dieser Zeit aufgehen (also auch App-Namen). Keine Kontodaten.")) return;
-                string file = IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "Lumen-Diagnose.txt");
+                string file = IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "FireTV-Clean-Launcher-Diagnose.txt");
                 await Guard(() => Diagnose(file, 30));
             };
             Find<Button>("LayoutButton").Click += delegate { ChooseLayoutAction(Find<Button>("LayoutButton")); };
             Find<Button>("UninstallButton").Click += async delegate
             {
-                if (Confirm("Original-Startseite wiederherstellen?\n\nLumen wird vom Stick entfernt, Home-Taste und Start gehören wieder Amazon. " +
+                if (Confirm("Original-Startseite wiederherstellen?\n\nFireTV Clean Launcher wird vom Stick entfernt, Home-Taste und Start gehören wieder Amazon. " +
                     "Kein Werksreset: deine Apps und Anmeldungen bleiben. Deine Kacheln bleiben hier im Programm gespeichert.")) await Guard(Uninstall);
             };
             Window.Closing += delegate { SaveSettings(); };
+            Find<Button>("MinButton").Click += delegate { Window.WindowState = WindowState.Minimized; };
+            Find<Button>("MaxButton").Click += delegate { Window.WindowState = Window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; };
+            Find<Button>("CloseButton").Click += delegate { Window.Close(); };
+            Window.StateChanged += delegate
+            {
+                bool max = Window.WindowState == WindowState.Maximized;
+                // Ohne Rahmen ragt das maximierte Fenster ein Stueck ueber den Bildschirm: Rand ausgleichen.
+                Find<Grid>("Root").Margin = max ? new Thickness(7) : new Thickness(0);
+                Find<Button>("MaxButton").Content = max ? "\u2750" : "\u25A1";
+            };
         }
 
         bool Confirm(string question)
         {
-            return MessageBox.Show(Window, question, "Lumen Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            return MessageBox.Show(Window, question, "FireTV Clean Launcher", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         }
 
         void ApplyTitle()
@@ -1221,10 +1231,10 @@ namespace LumenStudio
         {
             var match = Regex.Match(adb.Shell("dumpsys package " + Package), @"versionCode=(\d+)");
             if (match.Success && int.Parse(match.Groups[1].Value) >= ApkVersion) return;
-            Say("Installiere Lumen auf dem Stick …");
+            Say("Installiere FireTV Clean Launcher auf dem Stick …");
             string result = adb.Run("-s", adb.Device, "install", "-r", ApkPath);
             if (result.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
-                throw new AdbException("Auf dem Stick ist ein anders signiertes Lumen. Bitte zuerst „Original wiederherstellen“.");
+                throw new AdbException("Auf dem Stick ist ein anders signierter FireTV Clean Launcher. Bitte zuerst „Original wiederherstellen“.");
             if (!result.Contains("Success")) throw new AdbException("Installation fehlgeschlagen: " + result);
         }
 
@@ -1665,7 +1675,7 @@ namespace LumenStudio
         async Task Uninstall()
         {
             string ip = Ip();
-            Say("Entferne Lumen …");
+            Say("Entferne FireTV Clean Launcher …");
             await Task.Run(() =>
             {
                 Open(ip);
@@ -1674,7 +1684,7 @@ namespace LumenStudio
                 if (!result.Contains("Success")) throw new AdbException("Entfernen fehlgeschlagen: " + result);
             });
             loadedFromStick = false;
-            Say("✓ Original wiederhergestellt. Lumen ist entfernt, die Home-Taste führt wieder zur Amazon-Seite.");
+            Say("✓ Original wiederhergestellt. FireTV Clean Launcher ist entfernt, die Home-Taste führt wieder zur Amazon-Seite.");
         }
 
         // Zeichnet auf, was beim Druecken der Home-Taste auf dem Fernseher passiert.
@@ -1691,10 +1701,10 @@ namespace LumenStudio
                     InstallLauncher();
                     adb.Shell("am start -n " + Package + "/.MainActivity");
                 }
-                report.AppendLine("Lumen-Diagnose " + DateTime.Now.ToString("dd.MM.yyyy HH:mm"));
+                report.AppendLine("Diagnose FireTV Clean Launcher " + DateTime.Now.ToString("dd.MM.yyyy HH:mm"));
                 foreach (string property in new[] { "ro.product.model", "ro.build.version.sdk", "ro.build.version.name" })
                     report.AppendLine(property + " = " + adb.Shell("getprop " + property).Trim());
-                report.AppendLine("Lumen " + Regex.Match(adb.Shell("dumpsys package " + Package), @"versionCode=\d+").Value);
+                report.AppendLine("Launcher " + Regex.Match(adb.Shell("dumpsys package " + Package), @"versionCode=\d+").Value);
                 report.AppendLine("Dienste: " + adb.Shell("settings get secure enabled_accessibility_services").Trim()
                     + " | aktiv: " + adb.Shell("settings get secure accessibility_enabled").Trim());
                 adb.Shell("logcat -c");
@@ -1761,15 +1771,15 @@ namespace LumenStudio
             });
             try
             {
-                MessageBox.Show(Window, "Lumen ist pausiert: Am Fernseher kannst du jetzt ganz normal im Appstore suchen und installieren.\n\n" +
-                    "Klicke auf OK, wenn du fertig bist. Dann übernimmt Lumen wieder.", "Stöbern", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(Window, "FireTV Clean Launcher ist pausiert: Am Fernseher kannst du jetzt ganz normal im Appstore suchen und installieren.\n\n" +
+                    "Klicke auf OK, wenn du fertig bist. Dann übernimmt FireTV Clean Launcher wieder.", "Stöbern", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             finally
             {
                 SetHomeService(was);
                 adb.Shell("am start -n " + Package + "/.MainActivity");
             }
-            Say("✓ Lumen ist wieder aktiv.");
+            Say("✓ FireTV Clean Launcher ist wieder aktiv.");
         }
 
         async Task RefreshInstalled()
@@ -1825,7 +1835,7 @@ namespace LumenStudio
             bottom.Children.Add(new TextBlock { Text = "Andere App: Link von amazon.de oder Paketname", Foreground = Hex("#8C96BC"), Margin = new Thickness(0, 12, 0, 6) });
             var other = new TextBox();
             var open = new Button { Content = "Auf dem Fernseher öffnen", Margin = new Thickness(0, 8, 0, 0) };
-            var browse = new Button { Content = "Im Appstore stöbern (Lumen pausiert)", Margin = new Thickness(0, 16, 0, 0) };
+            var browse = new Button { Content = "Im Appstore stöbern (Launcher pausiert)", Margin = new Thickness(0, 16, 0, 0) };
             var file = new Button { Content = "APK-Datei vom PC installieren…", Margin = new Thickness(0, 8, 0, 0) };
             bottom.Children.Add(other);
             bottom.Children.Add(open);
