@@ -5,12 +5,14 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
+import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -21,6 +23,8 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +41,14 @@ import java.util.regex.Pattern;
  * read  /background     eigener Hintergrund
  * write /background     eigenen Hintergrund speichern
  * write /config         neue Anordnung ablegen, danach call "apply"
+ *
+ * Aeltere Android-Versionen (Fire OS 6, Android 7) kennen "content read/write/call" nicht, nur
+ * insert und query. Dafuer gibt es einen gleichwertigen Weg in kleinen Stuecken (Base64):
+ * query  /get/PFAD?off=N&len=M   Stueck lesen: Spalten data (Base64) und total (Dateigroesse)
+ * query  /sha/PFAD               SHA-256 der Datei zum Gegenpruefen
+ * query  /result                 Ausgang des letzten "apply"
+ * insert /put/PFAD  off:l:N data:s:BASE64   Stueck schreiben (off 0 leert die Datei zuerst)
+ * insert /apply                  wie call "apply"
  */
 public final class ConfigProvider extends ContentProvider {
     static final String PREFS = "tiles";
@@ -73,24 +85,13 @@ public final class ConfigProvider extends ContentProvider {
         Context context = getContext();
         context.enforceCallingOrSelfPermission(PERMISSION, null);
         List<String> path = uri.getPathSegments();
-        String kind = path.isEmpty() ? "" : path.get(0);
-        String name = path.size() > 1 ? path.get(1) : "";
         File file;
-        if ("state".equals(kind)) {
-            try {
-                file = writeState(context);
-            } catch (IOException | JSONException e) {
-                throw new FileNotFoundException(e.getMessage());
-            }
-        } else if ("background".equals(kind)) {
-            file = background(context);
-        } else if ("motion".equals(kind)) {
-            file = Motion.file(context);
-        } else if ("config".equals(kind)) {
-            file = new File(context.getFilesDir(), "config.json");
-        } else if (("tile".equals(kind) || "banner".equals(kind)) && SAFE_NAME.matcher(name).matches()) {
-            file = new File(folder(context, "tile".equals(kind) ? "tiles" : "banners"), name);
-        } else {
+        try {
+            file = resolve(context, path);
+        } catch (IOException | JSONException e) {
+            throw new FileNotFoundException(e.getMessage());
+        }
+        if (file == null) {
             throw new FileNotFoundException(uri.toString());
         }
         int flags = mode.contains("w")
@@ -99,6 +100,27 @@ public final class ConfigProvider extends ContentProvider {
                 : ParcelFileDescriptor.MODE_READ_ONLY;
         return ParcelFileDescriptor.open(file, flags);
     }
+
+    /** Welche Datei gehoert zu /kind/name? null bei unbekannten oder unsicheren Namen. */
+    private static File resolve(Context context, List<String> path) throws IOException, JSONException {
+        String kind = path.isEmpty() ? "" : path.get(0);
+        String name = path.size() > 1 ? path.get(1) : "";
+        if ("state".equals(kind)) {
+            return writeState(context);
+        } else if ("background".equals(kind)) {
+            return background(context);
+        } else if ("motion".equals(kind)) {
+            return Motion.file(context);
+        } else if ("config".equals(kind)) {
+            return new File(context.getFilesDir(), "config.json");
+        } else if (("tile".equals(kind) || "banner".equals(kind)) && SAFE_NAME.matcher(name).matches()) {
+            return new File(folder(context, "tile".equals(kind) ? "tiles" : "banners"), name);
+        }
+        return null;
+    }
+
+    /** Ausgang des letzten "apply" ueber insert, damit ihn der Aufrufer per query lesen kann. */
+    private static volatile String lastResult = "";
 
     /** Android prueft bei call() keine Berechtigung selbst, deshalb ausdruecklich. */
     @Override
@@ -252,7 +274,49 @@ public final class ConfigProvider extends ContentProvider {
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
-        return null;
+        Context context = getContext();
+        context.enforceCallingOrSelfPermission(PERMISSION, null);
+        List<String> path = uri.getPathSegments();
+        String op = path.isEmpty() ? "" : path.get(0);
+        MatrixCursor cursor = new MatrixCursor(new String[] {"data", "total"});
+        if ("result".equals(op)) {
+            cursor.addRow(new Object[] {lastResult, 0});
+            return cursor;
+        }
+        try {
+            File file = resolve(context, path.subList(Math.min(1, path.size()), path.size()));
+            if (file == null || !file.isFile()) {
+                cursor.addRow(new Object[] {"", -1});
+                return cursor;
+            }
+            if ("sha".equals(op)) {
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                try (FileInputStream in = new FileInputStream(file)) {
+                    byte[] buffer = new byte[65536];
+                    int count;
+                    while ((count = in.read(buffer)) > 0) {
+                        digest.update(buffer, 0, count);
+                    }
+                }
+                StringBuilder hex = new StringBuilder();
+                for (byte b : digest.digest()) {
+                    hex.append(String.format("%02x", b & 0xff));
+                }
+                cursor.addRow(new Object[] {hex.toString(), file.length()});
+            } else if ("get".equals(op)) {
+                long offset = Long.parseLong(String.valueOf(uri.getQueryParameter("off")));
+                int length = Math.min(Integer.parseInt(String.valueOf(uri.getQueryParameter("len"))), 131072);
+                byte[] data = new byte[(int) Math.max(0, Math.min(length, file.length() - offset))];
+                try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+                    in.seek(offset);
+                    in.readFully(data);
+                }
+                cursor.addRow(new Object[] {Base64.encodeToString(data, Base64.NO_WRAP), file.length()});
+            }
+        } catch (Exception e) {
+            cursor.addRow(new Object[] {"error: " + e.getMessage(), -1});
+        }
+        return cursor;
     }
 
     @Override
@@ -262,6 +326,40 @@ public final class ConfigProvider extends ContentProvider {
 
     @Override
     public Uri insert(Uri uri, ContentValues values) {
+        Context context = getContext();
+        context.enforceCallingOrSelfPermission(PERMISSION, null);
+        List<String> path = uri.getPathSegments();
+        String op = path.isEmpty() ? "" : path.get(0);
+        if ("apply".equals(op)) {
+            try {
+                apply(context);
+                lastResult = "ok";
+            } catch (IOException | JSONException e) {
+                lastResult = "error: " + e.getMessage();
+            }
+            return null;
+        }
+        if (!"put".equals(op) || values == null || path.size() < 2 || "state".equals(path.get(1))) {
+            throw new IllegalArgumentException(uri.toString());
+        }
+        try {
+            File file = resolve(context, path.subList(1, path.size()));
+            Long offset = values.getAsLong("off");
+            String data = values.getAsString("data");
+            if (file == null || offset == null || data == null) {
+                throw new IllegalArgumentException(uri.toString());
+            }
+            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+            try (RandomAccessFile out = new RandomAccessFile(file, "rw")) {
+                if (offset == 0) {
+                    out.setLength(0);
+                }
+                out.seek(offset);
+                out.write(bytes);
+            }
+        } catch (IOException | JSONException e) {
+            throw new IllegalStateException(e.getMessage());
+        }
         return null;
     }
 

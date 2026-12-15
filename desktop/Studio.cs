@@ -176,7 +176,7 @@ namespace LumenStudio
         const string Service = "de.lumen.launcher/de.lumen.launcher.HomeService";
         const string Provider = "content://de.lumen.launcher.config";
         const string Raphlex = "dev.raphuhn2000.raphlex";
-        const int ApkVersion = 14;
+        const int ApkVersion = 21;
         static readonly string[] Palette = { "#3B3F8F", "#5B5FE0", "#12587A", "#0F766E", "#156B37", "#8C1018", "#B3261E", "#9A5B00", "#6441A5", "#2A2F3B" };
 
         public Window Window;
@@ -224,7 +224,7 @@ namespace LumenStudio
         // ------------------------------------------------------------ Updates
 
         // Bei jedem Release erhoehen; muss zum Tag des Releases passen (v2.2 = "2.2").
-        public const string AppVersion = "2.9";
+        public const string AppVersion = "2.10";
         const string Repo = "RapHuhn2000/FireTV-Clean-Launcher";
         string updateApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
         bool testUpdate;   // nur im Selbsttest: lokale Quelle und ohne Rueckfrage
@@ -1008,6 +1008,7 @@ namespace LumenStudio
         void Open(string ip)
         {
             adb.Device = ip + ":5555";
+            compatMode = null;
             adb.StartServer();
             adb.Run("connect", adb.Device);
             string state = adb.Run("-s", adb.Device, "get-state");
@@ -1029,15 +1030,104 @@ namespace LumenStudio
             if (!result.Contains("Success")) throw new AdbException("Installation fehlgeschlagen: " + result);
         }
 
+        // Fire OS 6 (Android 7) kennt "content read/write/call" nicht, nur insert und query. Das Programm
+        // erkennt das nach dem Verbinden selbst und uebertraegt dann in kleinen Stuecken. Zum Ausprobieren
+        // auf neuen Geraeten laesst sich der Weg mit der Umgebungsvariable LUMEN_COMPAT=1 erzwingen.
+        bool? compatMode;
+        const int ReadChunk = 96 * 1024;
+        const int WriteChunk = 20000; // Windows erlaubt je Befehlszeile rund 32000 Zeichen, Base64 braucht 4/3
+
+        bool Compat()
+        {
+            if (compatMode == null)
+            {
+                string help = adb.Shell("content 2>&1");
+                compatMode = Environment.GetEnvironmentVariable("LUMEN_COMPAT") == "1"
+                    || !(help.Contains("content read") && help.Contains("content write") && help.Contains("content call"));
+            }
+            return compatMode.Value;
+        }
+
+        string DeviceInfo()
+        {
+            return adb.Shell("getprop ro.product.model").Trim() + ", Android " + adb.Shell("getprop ro.build.version.release").Trim();
+        }
+
         void Fetch(string path, string target)
         {
-            adb.Download("content read --uri " + Provider + path, target);
+            if (!Compat())
+            {
+                adb.Download("content read --uri " + Provider + path, target);
+                return;
+            }
+            using (var file = File.Create(target))
+            {
+                long offset = 0, total;
+                do
+                {
+                    string reply = adb.Shell("content query --uri '" + Provider + "/get" + path + "?off=" + offset + "&len=" + ReadChunk + "'");
+                    var m = Regex.Match(reply, @"data=(.*), total=(-?\d+)\s*$", RegexOptions.Singleline);
+                    if (!m.Success || long.Parse(m.Groups[2].Value) < 0)
+                        throw new AdbException("Die Datei " + path + " konnte nicht gelesen werden: " + reply);
+                    total = long.Parse(m.Groups[2].Value);
+                    byte[] part = Convert.FromBase64String(m.Groups[1].Value.Trim());
+                    file.Write(part, 0, part.Length);
+                    offset += part.Length;
+                    if (part.Length == 0) break;
+                } while (offset < total);
+            }
+        }
+
+        // Fuer aeltere Geraete: Stueck fuer Stueck per "content insert", am Ende mit SHA-256 gegengeprueft.
+        void StoreInPieces(string local, string path)
+        {
+            byte[] all = File.ReadAllBytes(local);
+            string want = BitConverter.ToString(SHA256.Create().ComputeHash(all)).Replace("-", "").ToLowerInvariant();
+            string last = "";
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                last = "";
+                for (int offset = 0; offset < all.Length; )
+                {
+                    int count = Math.Min(WriteChunk, all.Length - offset);
+                    Say("Übertrage " + path.TrimStart('/') + " … " + (long)offset * 100 / all.Length + " %");
+                    last = adb.Shell("content insert --uri '" + Provider + "/put" + path + "' --bind off:l:" + offset
+                        + " --bind data:s:" + Convert.ToBase64String(all, offset, count));
+                    if (last.Length > 0) break;
+                    offset += count;
+                }
+                if (last.Length == 0)
+                {
+                    var m = Regex.Match(adb.Shell("content query --uri '" + Provider + "/sha" + path + "'"), "data=([0-9a-f]+),");
+                    if (m.Success && m.Groups[1].Value == want) return;
+                    last = "Prüfsumme stimmt nicht";
+                }
+            }
+            throw new AdbException("Übertragen fehlgeschlagen (" + path.TrimStart('/') + "). Bitte Stick und WLAN prüfen und noch einmal versuchen. " + last);
+        }
+
+        // Neue Anordnung auf dem Stick uebernehmen lassen; liefert "ok" oder die Fehlermeldung.
+        string Apply()
+        {
+            if (!Compat())
+            {
+                string reply = adb.Shell("content call --uri " + Provider + " --method apply");
+                return reply.Contains("result=ok") ? "ok" : reply;
+            }
+            adb.Shell("content insert --uri '" + Provider + "/apply' --bind x:s:1");
+            var m = Regex.Match(adb.Shell("content query --uri '" + Provider + "/result'"), "data=(.*), total=");
+            return m.Success ? m.Groups[1].Value.Trim() : "keine Antwort vom Stick";
         }
 
         // Erst die ganze Datei auf den Stick kopieren, dann dort an Lumen uebergeben. So wartet ADB,
         // bis alles geschrieben ist. Zur Sicherheit wird die Datei danach noch einmal zurueckgelesen.
         void Store(string local, string path)
         {
+            if (Compat())
+            {
+                StoreInPieces(local, path);
+                return;
+            }
             const string temp = "/data/local/tmp/lumen-upload";
             byte[] expected = File.ReadAllBytes(local);
             string check = IOPath.Combine(dataDir, "check.tmp");
@@ -1081,10 +1171,13 @@ namespace LumenStudio
             Dictionary<string, object> state = null;
             bool home = false;
             string userPackages = "";
+            string deviceInfo = "";
             await Task.Run(() =>
             {
                 Open(ip);
                 InstallLauncher();
+                deviceInfo = DeviceInfo();
+                Compat();
                 Say("Lese Apps und Kacheln vom Stick …");
                 state = FetchState(cache);
                 foreach (string id in Strings(state, "images"))
@@ -1093,7 +1186,7 @@ namespace LumenStudio
                 // Animation nur holen, wenn sie hier nicht schon vorliegt.
                 if (state.ContainsKey("motion") && (bool)state["motion"] && !File.Exists(settings.backgroundMotion ?? ""))
                     Fetch("/motion", IOPath.Combine(cache, "background.motion"));
-                home = adb.Shell("settings get secure enabled_accessibility_services").Contains(Service);
+                home = HomeOn();
                 userPackages = adb.Shell("pm list packages -3");
             });
             ReadApps(state, cache, userPackages);
@@ -1104,7 +1197,8 @@ namespace LumenStudio
             loadedIp = ip;
             selected = null;
             Refresh();
-            Say("✓ Verbunden. " + installed.Count + " Apps gefunden. Gestalte die Kacheln und klicke auf „Auf den Stick übertragen“.");
+            Say("✓ Verbunden. " + installed.Count + " Apps gefunden. Gestalte die Kacheln und klicke auf „Auf den Stick übertragen“."
+                + "\nGerät: " + deviceInfo + (compatMode == true ? " – Kompatibilitätsmodus, die Übertragung dauert etwas länger." : "."));
         }
 
         static IEnumerable<string> Strings(Dictionary<string, object> map, string key)
@@ -1284,8 +1378,8 @@ namespace LumenStudio
                 if (backgroundFile != null) Store(backgroundFile, "/background");
                 if (motionFile != null) Store(motionFile, "/motion");
                 Store(configFile, "/config");
-                string applied = adb.Shell("content call --uri " + Provider + " --method apply");
-                if (!applied.Contains("result=ok")) throw new AdbException("Der Stick hat die Startseite nicht übernommen: " + applied);
+                string applied = Apply();
+                if (applied != "ok") throw new AdbException("Der Stick hat die Startseite nicht übernommen: " + applied);
                 SetHomeService(home);
                 adb.Shell("am start -n " + Package + "/.MainActivity");
             });
@@ -1299,20 +1393,49 @@ namespace LumenStudio
         }
 
         // Schaltet den Home-Dienst ein oder aus, andere Bedienungshilfen bleiben erhalten.
+        // Auf Android 7 (Fire OS 6) wirft das System die Bedienungshilfe sofort wieder hinaus; dort
+        // uebernimmt die Home-Wache des Launchers ueber Nutzungszugriff und Einblendungen.
+        const string Pkg = "de.lumen.launcher";
+
+        bool HomeOn()
+        {
+            return adb.Shell("settings get secure enabled_accessibility_services").Contains(Service)
+                || adb.Shell("appops get " + Pkg + " GET_USAGE_STATS").Contains("allow");
+        }
+
         void SetHomeService(bool enabled)
         {
             string current = adb.Shell("settings get secure enabled_accessibility_services");
             var services = current.Split(':').Where(s => s.Length > 0 && s != "null").ToList();
+            if (!enabled)
+            {
+                adb.Shell("appops set " + Pkg + " GET_USAGE_STATS default");
+                adb.Shell("appops set " + Pkg + " SYSTEM_ALERT_WINDOW default");
+                adb.Shell("am stopservice -n " + Pkg + "/.HomeWatch");
+            }
             if (services.Contains(Service) == enabled) return;
             if (enabled) services.Add(Service); else services.Remove(Service);
             if (services.Count == 0)
             {
                 adb.Shell("settings delete secure enabled_accessibility_services");
                 adb.Shell("settings put secure accessibility_enabled 0");
-                return;
             }
-            adb.Shell("settings put secure enabled_accessibility_services " + string.Join(":", services));
-            adb.Shell("settings put secure accessibility_enabled 1");
+            else
+            {
+                adb.Shell("settings put secure enabled_accessibility_services " + string.Join(":", services));
+                adb.Shell("settings put secure accessibility_enabled 1");
+            }
+            if (!enabled) return;
+            System.Threading.Thread.Sleep(1500);
+            if (adb.Shell("settings get secure enabled_accessibility_services").Contains(Service)) return;
+            int sdk;
+            int.TryParse(adb.Shell("getprop ro.build.version.sdk").Trim(), out sdk);
+            if (sdk > 0 && sdk < 26)
+            {
+                adb.Shell("appops set " + Pkg + " GET_USAGE_STATS allow");
+                adb.Shell("appops set " + Pkg + " SYSTEM_ALERT_WINDOW allow");
+                adb.Shell("am startservice -n " + Pkg + "/.HomeWatch");
+            }
         }
 
         void InstallRaphlex()
@@ -1433,7 +1556,7 @@ namespace LumenStudio
             await Task.Run(() =>
             {
                 Open(loadedIp);
-                was = adb.Shell("settings get secure enabled_accessibility_services").Contains(Service);
+                was = HomeOn();
                 SetHomeService(false);
                 adb.Shell("input keyevent KEYCODE_WAKEUP");
                 adb.Shell("input keyevent KEYCODE_HOME");

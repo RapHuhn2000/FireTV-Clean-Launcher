@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="de.lumen.launcher">
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Nur fuer die Home-Wache auf Android 7; wird per ADB freigegeben, nicht vom Nutzer abgefragt. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Abdeckung waehrend der Wartezeit nach Home (Android 7); per ADB freigegeben. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -58,7 +67,7 @@
         <!-- Zeigt den Launcher statt der Amazon-Startseite; muss bewusst eingeschaltet werden. -->
         <service
             android:name=".HomeService"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
@@ -68,6 +77,16 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/home_service" />
         </service>
+
+        <service android:name=".HomeWatch" android:exported="true" />
+        <receiver android:name=".BootReceiver" android:exported="true" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="android.net.conn.CONNECTIVITY_CHANGE" />
+            </intent-filter>
+        </receiver>
 
         <!-- Fuer das PC-Programm; DUMP besitzt nur die ADB-Shell, keine normale App. -->
         <provider

@@ -29,7 +29,7 @@ import android.view.accessibility.AccessibilityEvent;
 public final class HomeService extends AccessibilityService {
     private static final String AMAZON_PACKAGE = "com.amazon.tv.launcher";
     /** Nur die Startseite: Einstellungen stecken im selben Paket und muessen erreichbar bleiben. */
-    private static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity";
+    static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity";
 
     /** So lange nach dem Einschalten des Geraets gilt ein Verbinden des Dienstes als Systemstart. */
     private static final long BOOT_WINDOW_MS = 3 * 60 * 1000;
@@ -105,8 +105,28 @@ public final class HomeService extends AccessibilityService {
         }
     }
 
+    /** Laeuft die Bedienungshilfe? Dann braucht es die Home-Wache nicht. */
+    static boolean active() {
+        return instance != null;
+    }
+
+    static boolean isVisible() {
+        return visible;
+    }
+
+    static boolean isQuiet() {
+        return SystemClock.elapsedRealtime() < quietUntil;
+    }
+
+    static void endQuiet() {
+        quietUntil = 0;
+    }
+
     static void setVisible(boolean now) {
         visible = now;
+        if (now) {
+            HomeWatch.lumenVisible();
+        }
         if (!now) {
             hiddenSince = SystemClock.elapsedRealtime();
         }
@@ -290,7 +310,11 @@ public final class HomeService extends AccessibilityService {
     }
 
     private void showLauncher() {
-        startActivity(new Intent(this, MainActivity.class)
+        showLauncher(this);
+    }
+
+    static void showLauncher(android.content.Context c) {
+        c.startActivity(new Intent(c, MainActivity.class)
                 .setAction(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_HOME)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));

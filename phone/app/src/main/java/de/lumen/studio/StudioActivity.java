@@ -443,6 +443,11 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         raphlexSwitch = toggle("Raphlex (Xtream Browser) mitinstallieren, falls es fehlt", model.raphlex);
         options.addView(homeSwitch);
         options.addView(raphlexSwitch);
+        Switch compatSwitch = toggle("Kompatibilitätsmodus erzwingen (nur zum Testen; ältere Geräte erkennt die App selbst)", Stick.forceCompat);
+        compatSwitch.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton button, boolean on) { Stick.forceCompat = on; }
+        });
+        options.addView(compatSwitch);
         
         // Aktionen
         LinearLayout actions = vbox();
@@ -918,6 +923,8 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         JSONObject state;
         Set<String> own;
         boolean home;
+        String device;
+        boolean compat;
     }
 
     private Fetched fetchState(Stick s, boolean appsOnly) throws Exception {
@@ -928,6 +935,8 @@ public class StudioActivity extends Activity implements TvPreview.Host {
                 apps.put(new JSONObject().put("package", e.getKey()).put("label", e.getValue()).put("banner", false));
             f.state = new JSONObject().put("apps", apps);
             f.own = s.userPackages();
+            f.device = s.device();
+            f.compat = s.compat();
             return f;
         }
         deleteTree(stickDir);
@@ -948,11 +957,13 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         if (f.state.optBoolean("background")) writeFile(new File(stickDir, "background.jpg"), s.fetch("/background"));
         if (f.state.optBoolean("motion") && (model.backgroundMotion == null || !new File(model.backgroundMotion).exists())) {
             try (OutputStream out = new FileOutputStream(new File(stickDir, "background.motion"))) {
-                s.adb.exec("content read --uri " + Stick.PROVIDER + "/motion", out);
+                s.fetchTo("/motion", out);
             }
         }
         f.home = s.homeServiceOn();
         f.own = s.userPackages();
+        f.device = s.device();
+        f.compat = s.compat();
         return f;
     }
 
@@ -1057,9 +1068,11 @@ public class StudioActivity extends Activity implements TvPreview.Host {
                     loadedFromStick = true;
                     loadedIp = ip;
                     refresh();
-                    say(appsOnly
+                    String note = result[0].device == null ? "" : "\nGerät: " + result[0].device
+                            + (result[0].compat ? " – Kompatibilitätsmodus, die Übertragung dauert etwas länger." : ".");
+                    say((appsOnly
                             ? "✓ Verbunden. " + removable.size() + " selbst installierte Apps. Fire TV bleibt unverändert."
-                            : "✓ Verbunden. " + installed.size() + " Apps gefunden. Gestalte die Kacheln und tippe auf „Auf den Stick übertragen“.");
+                            : "✓ Verbunden. " + installed.size() + " Apps gefunden. Gestalte die Kacheln und tippe auf „Auf den Stick übertragen“.") + note);
                 } catch (Exception e) {
                     say("⚠ Die Daten vom Stick konnten nicht gelesen werden: " + e.getMessage());
                 }
@@ -1182,8 +1195,8 @@ public class StudioActivity extends Activity implements TvPreview.Host {
                     if (backgroundFile != null) s.store(backgroundFile, "/background");
                     if (motion) s.store(new File(model.backgroundMotion), "/motion");
                     s.store(configFile, "/config");
-                    String applied = s.shell("content call --uri " + Stick.PROVIDER + " --method apply");
-                    if (!applied.contains("result=ok")) throw new AdbClient.AdbException("Der Stick hat die Startseite nicht übernommen: " + applied);
+                    String applied = s.apply();
+                    if (!applied.equals("ok")) throw new AdbClient.AdbException("Der Stick hat die Startseite nicht übernommen: " + applied);
                     s.setHomeService(home);
                     s.shell("am start -n " + Stick.PACKAGE + "/.MainActivity");
                 }

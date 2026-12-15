@@ -5,6 +5,8 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -84,8 +86,60 @@ final class Stick implements java.io.Closeable {
 
     // ---- Austausch mit Lumen (ContentProvider)
 
+    /**
+     * Fire OS 6 (Android 7) kennt "content read/write/call" nicht, nur insert und query. Die App erkennt
+     * das nach dem Verbinden selbst und uebertraegt dann in kleinen Stuecken. Zum Ausprobieren auf neuen
+     * Geraeten laesst sich der Weg erzwingen.
+     */
+    static volatile boolean forceCompat;
+    private Boolean compat;
+    private String device;
+
+    boolean compat() throws IOException {
+        if (compat == null) {
+            String help = shell("content 2>&1");
+            compat = forceCompat || !(help.contains("content read") && help.contains("content write") && help.contains("content call"));
+        }
+        return compat;
+    }
+
+    /** Modell und Android-Version fuer die Anzeige, etwa "AFTMM, Android 7.1.2". */
+    String device() throws IOException {
+        if (device == null) {
+            device = shell("getprop ro.product.model").trim() + ", Android " + shell("getprop ro.build.version.release").trim();
+        }
+        return device;
+    }
+
+    private static final int READ_CHUNK = 96 * 1024;   // Rohbytes je query, Base64 daraus bleibt unter 128 KB
+    private static final int WRITE_CHUNK = 72 * 1024;  // je insert eine Befehlszeile unter 128 KB
+
     byte[] fetch(String path) throws IOException {
-        return adb.exec("content read --uri " + PROVIDER + path);
+        if (!compat()) return adb.exec("content read --uri " + PROVIDER + path);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        fetchTo(path, out);
+        return out.toByteArray();
+    }
+
+    /** Wie fetch, schreibt aber laufend in sink (fuer grosse Dateien wie den bewegten Hintergrund). */
+    void fetchTo(String path, OutputStream sink) throws IOException {
+        if (!compat()) {
+            adb.exec("content read --uri " + PROVIDER + path, sink);
+            return;
+        }
+        long offset = 0;
+        long total;
+        do {
+            String reply = shell("content query --uri '" + PROVIDER + "/get" + path + "?off=" + offset + "&len=" + READ_CHUNK + "'");
+            Matcher m = Pattern.compile("data=(.*), total=(-?\\d+)\\s*$", Pattern.DOTALL).matcher(reply);
+            if (!m.find() || Long.parseLong(m.group(2)) < 0)
+                throw new AdbClient.AdbException("Die Datei " + path + " konnte nicht gelesen werden: " + reply);
+            total = Long.parseLong(m.group(2));
+            byte[] part = java.util.Base64.getDecoder().decode(m.group(1).trim());
+            sink.write(part);
+            offset += part.length;
+            if (part.length == 0) break;
+        } while (offset < total);
     }
 
     /**
@@ -93,6 +147,10 @@ final class Stick implements java.io.Closeable {
      * zuruecklesen (wie am PC).
      */
     void store(File file, String path) throws Exception {
+        if (compat()) {
+            storeInPieces(file, path);
+            return;
+        }
         final String temp = "/data/local/tmp/lumen-upload";
         String result = "";
         for (int attempt = 0; attempt < 3; attempt++) {
@@ -107,6 +165,66 @@ final class Stick implements java.io.Closeable {
             }
         }
         throw new AdbClient.AdbException("Übertragen fehlgeschlagen (" + path.substring(1) + "). Bitte Stick und WLAN prüfen und noch einmal versuchen. " + result);
+    }
+
+    /** Fuer aeltere Geraete: Stueck fuer Stueck per "content insert", am Ende mit SHA-256 gegengeprueft. */
+    private void storeInPieces(File file, String path) throws Exception {
+        String want = sha256(file);
+        String last = "";
+        for (int attempt = 0; attempt < 3; attempt++) {
+            last = "";
+            try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(file))) {
+                byte[] buffer = new byte[WRITE_CHUNK];
+                long offset = 0;
+                int n;
+                while ((n = readFully(in, buffer)) > 0) {
+                    status.say("Übertrage " + path.substring(1) + " … " + (file.length() == 0 ? 100 : offset * 100 / file.length()) + " %");
+                    String b64 = java.util.Base64.getEncoder().encodeToString(Arrays.copyOf(buffer, n));
+                    last = shell("content insert --uri '" + PROVIDER + "/put" + path + "' --bind off:l:" + offset + " --bind data:s:" + b64);
+                    if (!last.isEmpty()) break;
+                    offset += n;
+                }
+            }
+            if (last.isEmpty()) {
+                Matcher m = Pattern.compile("data=([0-9a-f]+),").matcher(shell("content query --uri '" + PROVIDER + "/sha" + path + "'"));
+                if (m.find() && m.group(1).equals(want)) return;
+                last = "Prüfsumme stimmt nicht";
+            }
+        }
+        throw new AdbClient.AdbException("Übertragen fehlgeschlagen (" + path.substring(1) + "). Bitte Stick und WLAN prüfen und noch einmal versuchen. " + last);
+    }
+
+    private static int readFully(java.io.InputStream in, byte[] buffer) throws IOException {
+        int done = 0;
+        while (done < buffer.length) {
+            int n = in.read(buffer, done, buffer.length - done);
+            if (n < 0) break;
+            done += n;
+        }
+        return done;
+    }
+
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[65536];
+            int n;
+            while ((n = in.read(buffer)) > 0) digest.update(buffer, 0, n);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : digest.digest()) hex.append(String.format("%02x", b & 0xff));
+        return hex.toString();
+    }
+
+    /** Neue Anordnung auf dem Stick uebernehmen lassen; liefert "ok" oder die Fehlermeldung. */
+    String apply() throws IOException {
+        if (!compat()) {
+            String reply = shell("content call --uri " + PROVIDER + " --method apply");
+            return reply.contains("result=ok") ? "ok" : reply;
+        }
+        shell("content insert --uri '" + PROVIDER + "/apply' --bind x:s:1");
+        Matcher m = Pattern.compile("data=(.*), total=").matcher(shell("content query --uri '" + PROVIDER + "/result'"));
+        return m.find() ? m.group(1).trim() : "keine Antwort vom Stick";
     }
 
     /** Liest die Datei von Lumen zurueck und vergleicht sie Stueck fuer Stueck mit der lokalen. */
@@ -159,24 +277,44 @@ final class Stick implements java.io.Closeable {
         return own;
     }
 
-    /** Schaltet den Home-Dienst ein oder aus, andere Bedienungshilfen bleiben erhalten. */
+    /**
+     * Schaltet den Home-Dienst ein oder aus, andere Bedienungshilfen bleiben erhalten. Auf Android 7
+     * (Fire OS 6) wirft das System die Bedienungshilfe sofort wieder hinaus; dort uebernimmt die
+     * Home-Wache des Launchers ueber Nutzungszugriff und Einblendungen.
+     */
     void setHomeService(boolean enabled) throws IOException {
         String current = shell("settings get secure enabled_accessibility_services");
         List<String> services = new ArrayList<String>();
         for (String s : current.split(":")) if (s.length() > 0 && !s.equals("null")) services.add(s);
+        if (!enabled) {
+            shell("appops set " + PACKAGE + " GET_USAGE_STATS default");
+            shell("appops set " + PACKAGE + " SYSTEM_ALERT_WINDOW default");
+            shell("am stopservice -n " + PACKAGE + "/.HomeWatch");
+        }
         if (services.contains(SERVICE) == enabled) return;
         if (enabled) services.add(SERVICE); else services.remove(SERVICE);
         if (services.isEmpty()) {
             shell("settings delete secure enabled_accessibility_services");
             shell("settings put secure accessibility_enabled 0");
-            return;
+        } else {
+            shell("settings put secure enabled_accessibility_services " + join(":", services));
+            shell("settings put secure accessibility_enabled 1");
         }
-        shell("settings put secure enabled_accessibility_services " + join(":", services));
-        shell("settings put secure accessibility_enabled 1");
+        if (!enabled) return;
+        try { Thread.sleep(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        if (shell("settings get secure enabled_accessibility_services").contains(SERVICE)) return;
+        int sdk = 0;
+        try { sdk = Integer.parseInt(shell("getprop ro.build.version.sdk").trim()); } catch (NumberFormatException ignored) { }
+        if (sdk > 0 && sdk < 26) {
+            shell("appops set " + PACKAGE + " GET_USAGE_STATS allow");
+            shell("appops set " + PACKAGE + " SYSTEM_ALERT_WINDOW allow");
+            shell("am startservice -n " + PACKAGE + "/.HomeWatch");
+        }
     }
 
     boolean homeServiceOn() throws IOException {
-        return shell("settings get secure enabled_accessibility_services").contains(SERVICE);
+        return shell("settings get secure enabled_accessibility_services").contains(SERVICE)
+                || shell("appops get " + PACKAGE + " GET_USAGE_STATS").contains("allow");
     }
 
     static String join(String sep, List<String> parts) {

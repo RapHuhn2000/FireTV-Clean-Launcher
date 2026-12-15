@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onResume() {
+        HomeWatch.ensureRunning(this);
         super.onResume();
         HomeService.setVisible(true);
         motion.start(getSharedPreferences(ConfigProvider.PREFS, MODE_PRIVATE)
@@ -549,7 +550,12 @@ public final class MainActivity extends Activity {
     }
 
     private void updateHint() {
-        hint.setText(movingId == null ? R.string.hint_normal : R.string.hint_move);
+        // Im Normalbetrieb bleibt die Zeile leer; der Hinweis erscheint nur beim Verschieben.
+        if (movingId == null) {
+            hint.setText("");
+        } else {
+            hint.setText(R.string.hint_move);
+        }
         hint.setTextColor(movingId == null ? 0xFF6F7585 : 0xFFFFC857);
     }
 
