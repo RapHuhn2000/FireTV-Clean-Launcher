@@ -63,7 +63,7 @@ import java.util.regex.Pattern;
 
 /** Lumen Studio fuers Handy: gestaltet die Fire-TV-Startseite und schickt sie per WLAN auf den Stick. */
 public class StudioActivity extends Activity implements TvPreview.Host {
-    static final int REQ_TILE = 1, REQ_BG = 2, REQ_MOTION = 3, REQ_APK = 4, REQ_DIAG = 5;
+    static final int REQ_TILE = 1, REQ_BG = 2, REQ_MOTION = 3, REQ_APK = 4, REQ_DIAG = 5, REQ_LAYOUT_SAVE = 6, REQ_LAYOUT_LOAD = 7;
     static final long MOTION_LIMIT = 30L * 1024 * 1024;
     static final int BG = 0xFF0B0A18, PANEL = 0xFF141029, FIELD = 0xFF221C44, TEXT = 0xFFEFF3FF, MUTED = 0xFF8C96BC;
 
@@ -94,7 +94,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
     private TextView status;
     private ProgressBar progress;
     private final List<Button> actionButtons = new ArrayList<Button>();
-    private Button resetButton;
+    private Button layoutButton;
     private Updater updater;
     private Button sendButton, addButton;
     private Section editorSection;
@@ -449,12 +449,12 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         actions.addView(options, full(0));
         Button restore = button("Original wiederherstellen", false);
         Button diag = button("Diagnose speichern…", false);
-        resetButton = button("Standard wiederherstellen", false);
+        layoutButton = button("Layout als Vorlage…", false);
         actionButtons.add(restore);
         actionButtons.add(diag);
         actions.addView(restore, full(12));
         actions.addView(diag, full(8));
-        actions.addView(resetButton, full(8));
+        actions.addView(layoutButton, full(8));
         LinearLayout more = card();
         more.addView(actions);
         content.addView(more, full(12));
@@ -500,7 +500,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         apps.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showApps(); } });
         restore.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askRestore(); } });
         diag.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askDiagnose(); } });
-        resetButton.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askReset(); } });
+        layoutButton.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askLayout(); } });
         appsOnlySwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean on) {
                 model.appsOnly = on;
@@ -525,7 +525,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         designBox.setAlpha(design ? 1f : 0.3f);
         setEnabledDeep(designBox, design);
         for (Button b : actionButtons) b.setEnabled(!busy);
-        resetButton.setEnabled(design && !busy);
+        layoutButton.setEnabled(design && !busy);
         sendButton.setEnabled(design && !busy);
         addButton.setEnabled(design);
         preview.setAlpha(design ? 1f : 0.35f);
@@ -793,6 +793,13 @@ public class StudioActivity extends Activity implements TvPreview.Host {
                     uris.add(data.getData());
                 }
                 confirmInstall(uris);
+            } else if (request == REQ_LAYOUT_SAVE) {
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                    LayoutFile.write(model, out);
+                }
+                say("✓ Layout gespeichert. Mit „Layout als Vorlage… → Layout laden“ kannst du es auf einem anderen Handy wieder öffnen.");
+            } else if (request == REQ_LAYOUT_LOAD) {
+                confirmLayoutLoad(data.getData());
             } else if (request == REQ_DIAG && pendingDiagnose != null) {
                 try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
                     out.write(pendingDiagnose.getBytes(StandardCharsets.UTF_8));
@@ -1238,16 +1245,44 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         });
     }
 
-    private void askReset() {
-        confirm("Standard wiederherstellen?", "Reihenfolge, Namen, Bilder und Hintergrund auf den Standard zurücksetzen?", new Runnable() {
-            @Override public void run() {
-                model.designs.clear();
-                model.defaultTiles();
-                model.background = "original";
-                selected = null;
-                refresh();
-            }
-        });
+    private void askLayout() {
+        new AlertDialog.Builder(this).setTitle("Layout als Vorlage")
+                .setItems(new String[] {
+                        "Layout speichern…\nKacheln, Bilder und Hintergrund als Datei sichern",
+                        "Layout laden…\nEine gespeicherte Vorlage hier öffnen"},
+                        new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which == 0) saveLayout(); else pick("*/*", REQ_LAYOUT_LOAD, false);
+                    }
+                }).setNegativeButton("Abbrechen", null).show();
+    }
+
+    private void saveLayout() {
+        applyTitle();
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, "FireTV-Layout.zip");
+        startActivityForResult(intent, REQ_LAYOUT_SAVE);
+    }
+
+    private void confirmLayoutLoad(final Uri uri) {
+        confirm("Layout laden?", "Deine aktuellen Kacheln und der Hintergrund werden durch die Vorlage ersetzt. "
+                + "IP-Adresse und Schalter bleiben. Auf dem Stick ändert sich erst etwas, wenn du „Auf den Stick übertragen“ tippst.",
+                new Runnable() {
+                    @Override public void run() {
+                        try (InputStream in = getContentResolver().openInputStream(uri)) {
+                            LayoutFile.read(model, in, imagesDir);
+                            selected = null;
+                            saveSettings();
+                            refresh();
+                            showBackground();
+                            say("✓ Layout geladen. Zum Übernehmen auf „Auf den Stick übertragen“ tippen.");
+                        } catch (Exception e) {
+                            say("⚠ Layout konnte nicht geladen werden: " + e.getMessage());
+                        }
+                    }
+                });
     }
 
     private void askDiagnose() {
