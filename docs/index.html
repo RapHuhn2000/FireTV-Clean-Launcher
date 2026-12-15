@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireTV Clean Launcher – eine aufgeräumte Startseite für Fire TV</title>
+<meta name="description" content="Werbefreie, selbst gestaltete Startseite für Amazon Fire TV. Am PC gestalten, mit einem Klick auf den Stick schicken. Open Source.">
+<meta property="og:title" content="FireTV Clean Launcher">
+<meta property="og:description" content="Eine aufgeräumte, werbefreie Startseite für Fire TV, gestaltet am PC.">
+<meta property="og:image" content="assets/tv.jpg">
+<link rel="icon" href="assets/icon.png">
+<style>
+  :root{
+    --bg:#07050f; --panel:#120e26; --line:#ffffff1f; --text:#eef1ff; --muted:#9aa3c4;
+    --accent:#6e72ff; --accent2:#2fd4c8;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit}
+  .glow{position:fixed;inset:-20% -10% auto -10%;height:70vh;z-index:-1;pointer-events:none;
+    background:radial-gradient(40% 60% at 20% 30%,#4b3fd855,transparent 70%),radial-gradient(35% 55% at 80% 20%,#1fb9b055,transparent 70%)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+  .brand{display:flex;gap:12px;align-items:center;font-weight:600;letter-spacing:.2px;text-decoration:none}
+  .brand img{width:34px;height:34px;border-radius:9px}
+  nav .links{display:flex;gap:26px;font-size:15px;color:var(--muted)}
+  nav .links a{text-decoration:none}
+  nav .links a:hover{color:var(--text)}
+  .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center;padding:56px 0 72px}
+  .tag{display:inline-block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent2);
+    border:1px solid #2fd4c855;border-radius:99px;padding:5px 14px;margin-bottom:22px}
+  h1{font-size:clamp(38px,5.4vw,60px);line-height:1.08;margin:0 0 20px;font-weight:300;letter-spacing:-.02em}
+  h1 b{font-weight:600;background:linear-gradient(90deg,#8d90ff,#2fd4c8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{color:var(--muted);font-size:19px;max-width:30em;margin:0 0 30px}
+  .cta{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;gap:10px;align-items:center;padding:15px 26px;border-radius:14px;font-weight:600;text-decoration:none;
+    background:linear-gradient(135deg,#6e72ff,#4c4fd8);box-shadow:0 10px 30px #4c4fd855;transition:transform .15s,box-shadow .15s}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 14px 36px #4c4fd877}
+  .btn.ghost{background:#ffffff0d;box-shadow:none;border:1px solid var(--line);font-weight:500}
+  .btn.ghost:hover{background:#ffffff18}
+  .small{font-size:13.5px;color:var(--muted);margin-top:16px}
+  .tv{position:relative;border-radius:20px;padding:10px;background:linear-gradient(160deg,#2a2550,#0e0a1f);
+    box-shadow:0 40px 90px #0009,0 0 0 1px var(--line)}
+  .tv img{display:block;width:100%;border-radius:12px}
+  .tv:after{content:"";position:absolute;left:12%;right:12%;bottom:-26px;height:22px;border-radius:50%;
+    background:radial-gradient(#6e72ff66,transparent 70%);filter:blur(10px)}
+  section{padding:70px 0}
+  h2{font-size:clamp(28px,3.6vw,40px);font-weight:300;margin:0 0 10px;letter-spacing:-.01em}
+  h2+p{color:var(--muted);margin:0 0 40px;max-width:38em}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:linear-gradient(180deg,#171235,#100c25);border:1px solid var(--line);border-radius:18px;padding:26px;
+    transition:transform .2s,border-color .2s}
+  .card:hover{transform:translateY(-4px);border-color:#6e72ff77}
+  .card .ic{font-size:26px;margin-bottom:12px}
+  .card h3{margin:0 0 6px;font-size:18px;font-weight:600}
+  .card p{margin:0;color:var(--muted);font-size:15.5px}
+  .steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .step{position:relative;background:#ffffff08;border:1px solid var(--line);border-radius:18px;padding:30px 26px 26px}
+  .step:before{counter-increment:s;content:counter(s);position:absolute;top:-16px;left:24px;width:34px;height:34px;border-radius:50%;
+    display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,#6e72ff,#2fd4c8);color:#07050f}
+  .step h3{margin:0 0 6px;font-size:18px}
+  .step p{margin:0;color:var(--muted);font-size:15.5px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .note{background:#ffb74d12;border:1px solid #ffb74d44;border-radius:18px;padding:26px}
+  .note h3{margin:0 0 8px;font-size:18px;color:#ffc66b}
+  .note ul,.ok ul{margin:0;padding-left:20px;color:#d8dcf0;font-size:15.5px}
+  .note li,.ok li{margin:6px 0}
+  .ok{background:#2fd4c812;border:1px solid #2fd4c844;border-radius:18px;padding:26px}
+  .ok h3{margin:0 0 8px;font-size:18px;color:var(--accent2)}
+  details{border-bottom:1px solid var(--line);padding:18px 0}
+  summary{cursor:pointer;font-weight:600;font-size:17.5px;list-style:none;display:flex;justify-content:space-between;gap:20px}
+  summary::-webkit-details-marker{display:none}
+  summary:after{content:"+";color:var(--accent2);font-size:22px;line-height:1}
+  details[open] summary:after{content:"–"}
+  details p{color:var(--muted);margin:10px 0 0;max-width:46em;font-size:16px}
+  .final{text-align:center;padding:90px 0}
+  .final h2{font-size:clamp(30px,4vw,46px)}
+  .final p{margin:0 auto 30px}
+  footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--muted);font-size:14px}
+  footer .row{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  footer p{margin:6px 0 0;max-width:46em}
+  code{background:#ffffff12;padding:2px 7px;border-radius:6px;font-size:.92em}
+  @media(max-width:860px){
+    .hero{grid-template-columns:1fr;padding-top:30px}.grid,.steps,.two{grid-template-columns:1fr}
+    nav .links{display:none}
+  }
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="">FireTV Clean Launcher</a>
+    <div class="links"><a href="#features">Funktionen</a><a href="#start">Start</a><a href="#faq">Fragen</a>
+      <a href="https://github.com/RapHuhn2000/FireTV-Clean-Launcher">GitHub</a></div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div>
+      <span class="tag">Open Source · ohne Werbung</span>
+      <h1>Deine Startseite.<br><b>Nur deine Apps.</b></h1>
+      <p class="lead">Gestalte den Startbildschirm deines Fire TV am PC und schick ihn mit einem Klick auf den Stick.
+        Aufgeräumt, schnell, ohne Werbung und Empfehlungen.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/RapHuhn2000/FireTV-Clean-Launcher/releases/latest/download/LumenStudio.exe">⬇ Für Windows laden</a>
+        <a class="btn ghost" href="https://github.com/RapHuhn2000/FireTV-Clean-Launcher">Quellcode ansehen</a>
+      </div>
+      <p class="small">Eine einzelne EXE, nichts zu installieren. Für Fire TV Stick und Cube mit Fire OS 7 und 8.</p>
+    </div>
+    <div class="tv"><img src="assets/tv.jpg" alt="Die Startseite auf einem Fire TV: große Kacheln für YouTube, Netflix, Prime Video, Spotify und mehr"></div>
+  </header>
+
+  <section id="features">
+    <h2>Alles, was eine Startseite braucht</h2>
+    <p>Und nichts, was du nicht willst. Bedienung wie gewohnt mit der Fernbedienung.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🎨</div><h3>Kacheln nach Wunsch</h3><p>Mit der Maus verschieben, umbenennen, eigene Bilder oder Farben, bis zu drei Reihen und mehr.</p></div>
+      <div class="card"><div class="ic">🖼️</div><h3>Animierte Hintergründe</h3><p>Eigenes Bild, Farbe oder ein GIF bzw. kurzes Video in Schleife. Auf Wunsch abgedunkelt.</p></div>
+      <div class="card"><div class="ic">🏠</div><h3>Home-Taste &amp; Autostart</h3><p>Beim Einschalten und mit Home erscheint deine Seite statt der Amazon-Oberfläche.</p></div>
+      <div class="card"><div class="ic">📦</div><h3>Apps holen &amp; löschen</h3><p>Appstore-Seiten öffnen, APK-Dateien vom PC installieren, selbst installierte Apps sauber entfernen.</p></div>
+      <div class="card"><div class="ic">🧰</div><h3>Nur Apps verwalten</h3><p>Du willst Fire TV original lassen? Dann nutze nur Installieren und Deinstallieren, ganz ohne neue Startseite.</p></div>
+      <div class="card"><div class="ic">↩️</div><h3>Jederzeit zurück</h3><p>Ein Klick stellt das Original wieder her. Kein Werksreset, deine Apps und Anmeldungen bleiben.</p></div>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>In drei Schritten startklar</h2>
+    <p>Dauert wenige Minuten. Du brauchst einen Windows-PC im selben WLAN wie dein Fire TV.</p>
+    <div class="steps">
+      <div class="step"><h3>ADB-Debugging einschalten</h3><p>Fire TV: Einstellungen → Mein Fire TV → Info, 7-mal OK auf den Gerätenamen. Dann Entwickleroptionen → ADB-Debugging.</p></div>
+      <div class="step"><h3>Programm starten</h3><p><code>LumenStudio.exe</code> öffnen, IP-Adresse des Fire TV eingeben und <b>Verbinden</b> klicken. Am Fernseher einmal „Zulassen“ bestätigen.</p></div>
+      <div class="step"><h3>Gestalten &amp; senden</h3><p>Kacheln und Hintergrund einrichten, dann <b>Auf den Stick übertragen</b>. Fertig.</p></div>
+    </div>
+    <p class="small" style="margin-top:22px">Zeigt Windows „Der Computer wurde geschützt“? Auf <i>Weitere Informationen → Trotzdem ausführen</i> klicken, die Datei ist nicht signiert. Den vollständigen Code kannst du bei GitHub prüfen und selbst bauen.</p>
+  </section>
+
+  <section>
+    <h2>Offen und ehrlich</h2>
+    <p>Was Lumen tut und was nicht.</p>
+    <div class="two">
+      <div class="ok"><h3>Das ist garantiert</h3>
+        <ul>
+          <li>Keine Werbung, kein Tracking, keine Konten.</li>
+          <li>Open Source unter MIT-Lizenz.</li>
+          <li>Keine Systemapps werden entfernt oder abgeschaltet.</li>
+          <li>Der Home-Dienst liest keine Bildschirminhalte.</li>
+        </ul></div>
+      <div class="note"><h3>Das solltest du wissen</h3>
+        <ul>
+          <li>Fire OS erlaubt offiziell keinen anderen Home-Bildschirm. Lumen legt sich über die Amazon-Seite; beim Home-Druck siehst du kurz Schwarz oder den Hintergrund.</li>
+          <li>Ein Fire-OS-Update kann diesen Weg ändern. Zurück zum Original geht dann mit einem Klick.</li>
+          <li>Inoffizielles Hobbyprojekt, nicht mit Amazon verbunden. Nutzung auf eigene Verantwortung.</li>
+        </ul></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2>Häufige Fragen</h2>
+    <p>&nbsp;</p>
+    <details><summary>Auf welchen Geräten läuft es?</summary>
+      <p>Geprüft auf dem Fire TV Stick 4K (Fire OS 8) und dem Fire TV Cube 2. Generation (Fire OS 7). Geräte mit Vega OS, zum Beispiel der Fire TV Stick 4K Select, führen keine Android-Apps aus und werden nicht unterstützt.</p></details>
+    <details><summary>Ist das sicher? Muss ich meinen Fire TV rooten?</summary>
+      <p>Nein. Es ist kein Root und keine Systemänderung nötig. Es wird nur eine normale App installiert und ein Bedienungshilfe-Dienst eingeschaltet. Mit „Original wiederherstellen“ ist beides wieder weg.</p></details>
+    <details><summary>Muss ADB-Debugging dauerhaft an bleiben?</summary>
+      <p>Nur zum Übertragen und Verwalten vom PC. Danach kannst du es wieder ausschalten, die Startseite läuft weiter.</p></details>
+    <details><summary>Warum sieht man beim Home-Drücken kurz etwas anderes?</summary>
+      <p>Fire OS startet bei Home immer zuerst seine eigene Seite. Lumen reagiert darauf und deckt den Übergang mit deinem Hintergrund ab. Ganz verhindern lässt es sich ohne Systemeingriff nicht. Auf älteren Geräten (Android 9) hält das System neue Starts zusätzlich einige Sekunden zurück.</p></details>
+    <details><summary>Was passiert nach einem Fire-OS-Update?</summary>
+      <p>Meist läuft alles weiter. Ändert Amazon etwas an der Startseite, kann Home wieder zur Amazon-Oberfläche führen. Dann hilft ein erneutes „Auf den Stick übertragen“, und bei größeren Änderungen gibt es hier ein Update.</p></details>
+    <details><summary>Kann ich Fire TV wieder ganz original machen?</summary>
+      <p>Ja, über „Original wiederherstellen“ in Lumen Studio. Das ist kein Werksreset: Apps und Anmeldungen bleiben.</p></details>
+  </section>
+
+  <section class="final">
+    <h2>Bereit für eine aufgeräumte Startseite?</h2>
+    <p style="color:var(--muted)">Kostenlos und ohne Anmeldung.</p>
+    <div class="cta" style="justify-content:center">
+      <a class="btn" href="https://github.com/RapHuhn2000/FireTV-Clean-Launcher/releases/latest/download/LumenStudio.exe">⬇ LumenStudio.exe laden</a>
+      <a class="btn ghost" href="https://github.com/RapHuhn2000/FireTV-Clean-Launcher/releases">Alle Versionen</a>
+    </div>
+  </section>
+
+  <footer>
+    <div class="row"><span>© 2026 RapHuhn2000 · MIT-Lizenz</span>
+      <span><a href="https://github.com/RapHuhn2000/FireTV-Clean-Launcher">GitHub</a> ·
+      <a href="https://github.com/RapHuhn2000/FireTV-Clean-Launcher/issues">Fehler melden</a></span></div>
+    <p>FireTV Clean Launcher ist ein inoffizielles Projekt und steht in keiner Verbindung zu Amazon. Fire TV und Alexa sind Marken von Amazon.
+      Alle genannten Marken und Logos gehören ihren jeweiligen Inhabern.</p>
+  </footer>
+</div>
+</body>
+</html>

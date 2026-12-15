@@ -1,0 +1,8 @@
+# Schluessel und Baustellen: niemals einchecken
+*.keystore
+*.jks
+*.idsig
+build/
+dist/
+toolchain/
+*.log

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#FF12151D" android:pathData="M0,0h320v180h-320z" />
+    <!-- Zeichen: vier Kacheln, eine hervorgehoben -->
+    <path android:fillColor="#FF8FA8FF" android:pathData="M108,48h46v36h-46z" />
+    <path android:fillColor="#FF3A4152" android:pathData="M166,48h46v36h-46zM108,96h46v36h-46zM166,96h46v36h-46z" />
+</vector>

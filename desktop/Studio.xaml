@@ -1,0 +1,186 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lumen Studio" Width="1280" Height="820" MinWidth="1100" MinHeight="720"
+        WindowStartupLocation="CenterScreen" Background="#0A0718" Foreground="#EFF3FF"
+        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Panel" Color="#141029"/>
+    <SolidColorBrush x:Key="Line" Color="#2A2550"/>
+    <SolidColorBrush x:Key="Muted" Color="#8C96BC"/>
+
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#EFF3FF"/>
+      <Setter Property="Background" Value="#221C44"/>
+      <Setter Property="Padding" Value="14,9"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="10"
+                    BorderThickness="1" BorderBrush="#33A9B8FF" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="BorderBrush" Value="#818CF8"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="b" Property="Opacity" Value="0.4"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#5B5FE0"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#221C44"/>
+      <Setter Property="Foreground" Value="#EFF3FF"/>
+      <Setter Property="CaretBrush" Value="#EFF3FF"/>
+      <Setter Property="BorderBrush" Value="#33A9B8FF"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#EFF3FF"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#EFF3FF"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#8C96BC"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="270"/>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="300"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Links: Verbindung und Uebertragen -->
+    <Border Grid.Column="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Bottom">
+          <Button x:Name="SendButton" Style="{StaticResource Primary}" Content="Auf den Stick übertragen" Padding="14,13"/>
+          <UniformGrid Columns="2" Margin="0,10,0,0">
+            <Button x:Name="InstallButton" Content="Apps holen…" Margin="0,0,4,0" Padding="4,9"/>
+            <Button x:Name="AppsButton" Content="Apps löschen…" Margin="4,0,0,0" Padding="4,9"/>
+          </UniformGrid>
+          <Button x:Name="UninstallButton" Content="Original wiederherstellen" Margin="0,10,0,0" Background="#141029"/>
+          <Button x:Name="DiagnoseButton" Content="Diagnose speichern…" Margin="0,6,0,0" Background="#141029"/>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Text="Lumen Studio" FontSize="24" FontWeight="Light"/>
+          <TextBlock Text="Startseite für deinen Fire TV" Foreground="{StaticResource Muted}" Margin="0,0,0,24"/>
+
+          <TextBlock Style="{StaticResource Heading}" Text="IP-ADRESSE DES STICKS"/>
+          <TextBox x:Name="IpBox"/>
+          <Button x:Name="ConnectButton" Content="Verbinden" Margin="0,10,0,0"/>
+          <CheckBox x:Name="AppsOnlyCheck" Margin="0,12,0,0">
+            <TextBlock Text="Nur Apps verwalten (Fire TV bleibt original)" TextWrapping="Wrap"/>
+          </CheckBox>
+
+          <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,16,0,24" LineHeight="19">
+            Einmalig am Fernseher: Einstellungen → Mein Fire TV → Info, 7-mal OK auf den Gerätenamen, dann in den Entwickleroptionen ADB-Debugging einschalten. Die Abfrage beim Verbinden bestätigen.
+          </TextBlock>
+
+          <TextBlock Style="{StaticResource Heading}" Text="BEIM ÜBERTRAGEN"/>
+          <CheckBox x:Name="HomeCheck" IsChecked="True">
+            <TextBlock Text="Home-Taste und Autostart" TextWrapping="Wrap"/>
+          </CheckBox>
+          <CheckBox x:Name="RaphlexCheck">
+            <TextBlock Text="Raphlex (Xtream Browser) mitinstallieren, falls es fehlt" TextWrapping="Wrap"/>
+          </CheckBox>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Mitte: Vorschau des Fernsehers -->
+    <DockPanel x:Name="PreviewPanel" Grid.Column="1" Margin="24">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+        <Button x:Name="ResetButton" DockPanel.Dock="Right" Content="Standard wiederherstellen"/>
+        <Button x:Name="PlusButton" DockPanel.Dock="Right" Content="＋ App hinzufügen" Margin="0,0,8,0"/>
+        <StackPanel>
+          <TextBlock Text="Vorschau" FontSize="18"/>
+          <TextBlock Text="Klicken zum Gestalten, ziehen zum Verschieben" Foreground="{StaticResource Muted}"/>
+        </StackPanel>
+      </DockPanel>
+      <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+        <TextBlock Style="{StaticResource Heading}" Text="HINTERGRUND"/>
+        <WrapPanel>
+          <Button x:Name="BackgroundOriginalButton" Content="Original-Hintergrund" Margin="0,0,8,8"/>
+          <Button x:Name="BackgroundImageButton" Content="Bild vom PC…" Margin="0,0,8,8"/>
+          <Button x:Name="BackgroundMotionButton" Content="GIF / Video…" Margin="0,0,14,8"/>
+          <WrapPanel x:Name="BackgroundSwatches" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <CheckBox x:Name="DimCheck" Content="Eigenes Bild oder Video abdunkeln, damit die Kacheln gut lesbar bleiben" Margin="0"/>
+      </StackPanel>
+      <Viewbox Stretch="Uniform" VerticalAlignment="Top">
+        <Border Width="960" Height="540" CornerRadius="14" BorderBrush="#2A2550" BorderThickness="2">
+          <Grid>
+            <Image x:Name="Backdrop" Stretch="Fill"/>
+            <TextBlock x:Name="ClockText" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,28,48,0" FontSize="30" FontWeight="Light"/>
+            <ScrollViewer Margin="38,92,38,18" VerticalScrollBarVisibility="Auto">
+              <UniformGrid x:Name="TileGrid" Columns="4" Width="864" VerticalAlignment="Center" HorizontalAlignment="Center" Background="Transparent"/>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Viewbox>
+    </DockPanel>
+
+    <!-- Rechts: gewaehlte Kachel und Apps -->
+    <Border x:Name="EditorPanel" Grid.Column="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+      <DockPanel Margin="20">
+        <StackPanel x:Name="Editor" DockPanel.Dock="Top">
+          <TextBlock Style="{StaticResource Heading}" Text="GEWÄHLTE KACHEL"/>
+          <TextBox x:Name="TitleBox" MaxLength="24"/>
+          <StackPanel Margin="0,12,0,0">
+            <RadioButton x:Name="ModeOriginal" GroupName="mode" Content="Originalbild der App"/>
+            <RadioButton x:Name="ModeImage" GroupName="mode" Content="Eigenes Bild"/>
+            <RadioButton x:Name="ModeColor" GroupName="mode" Content="Farbe mit Text"/>
+          </StackPanel>
+          <Button x:Name="ImageButton" Content="Bild vom PC wählen…" Margin="0,2,0,10"/>
+          <WrapPanel x:Name="Swatches"/>
+          <Grid Margin="0,8,0,20">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="2.6*"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="LeftButton" Content="◀" Margin="0,0,4,0" Padding="4,9"/>
+            <Button x:Name="RightButton" Grid.Column="1" Content="▶" Margin="4,0" Padding="4,9"/>
+            <Button x:Name="RemoveButton" Grid.Column="2" Content="Kachel entfernen" Margin="4,0,0,0" Padding="4,9"/>
+          </Grid>
+        </StackPanel>
+        <Button x:Name="AddButton" DockPanel.Dock="Bottom" Content="Auf die Startseite legen" Margin="0,10,0,0"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}" Text="WEITERE APPS"/>
+        <ListBox x:Name="AppList" Background="#0F0C22" Foreground="#EFF3FF" BorderBrush="#33A9B8FF" FontSize="13"/>
+      </DockPanel>
+    </Border>
+
+    <!-- Statuszeile -->
+    <Border Grid.Row="1" Grid.ColumnSpan="3" Background="#0F0C22" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="20,10">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="© 2026 RapHuhn2000" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="180" Height="6" IsIndeterminate="True"
+                     Visibility="Hidden" Foreground="#5EEAD4" Background="#221C44" BorderThickness="0"/>
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Text="IP-Adresse eingeben und auf „Verbinden“ klicken."/>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumen</string>
+    <string name="settings">Einstellungen</string>
+    <string name="not_installed">Nicht installiert</string>
+    <string name="hint_normal">OK: öffnen  ·  OK halten oder ☰: Startseite anpassen</string>
+    <string name="hint_move">◀ ▶ ▲ ▼ verschieben  ·  OK: speichern  ·  Zurück: abbrechen</string>
+    <string name="move">Verschieben</string>
+    <string name="hide">Ausblenden</string>
+    <string name="add">App hinzufügen</string>
+    <string name="reset">Reihenfolge zurücksetzen</string>
+    <string name="reset_message">Die ursprüngliche Reihenfolge wird wiederhergestellt. Ausgeblendete Apps erscheinen wieder, selbst hinzugefügte Kacheln werden entfernt. Der Original-Hintergrund kommt zurück.</string>
+    <string name="reset_confirm">Zurücksetzen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="close">Schließen</string>
+    <string name="open_store">Im Appstore öffnen</string>
+    <string name="missing_title">%1$s ist nicht installiert</string>
+    <string name="missing_store">Installiere %1$s aus dem Amazon Appstore, danach startet die Kachel die App.</string>
+    <string name="missing_raphlex">Raphlex gibt es nicht im Appstore. Installiere die APK aus github.com/RapHuhn2000/Raphlex (Releases) per ADB.</string>
+    <string name="launch_failed">Die App konnte nicht geöffnet werden.</string>
+    <string name="settings_failed">Die Einstellungen konnten nicht geöffnet werden. Halte die Home-Taste gedrückt und wähle dort die Einstellungen.</string>
+    <string name="nothing_to_add">Es gibt keine weiteren Apps zum Hinzufügen.</string>
+    <string name="service_label">Lumen als Startseite</string>
+    <string name="service_description">Zeigt Lumen, sobald die Amazon-Startseite erscheint. Erfährt dafür, welche App gerade aufgeht, liest aber keine Bildschirminhalte.</string>
+</resources>

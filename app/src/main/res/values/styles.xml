@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Lumen" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <!-- Dunkler Fensterhintergrund verhindert ein weisses Aufblitzen beim Start. -->
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorAccent">#FF8FA8FF</item>
+        <item name="android:alertDialogTheme">@style/Theme.Lumen.Dialog</item>
+    </style>
+
+    <style name="Theme.Lumen.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FF8FA8FF</item>
+        <item name="android:colorBackgroundFloating">#FF1B1F29</item>
+    </style>
+</resources>
