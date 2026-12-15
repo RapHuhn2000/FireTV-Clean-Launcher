@@ -224,7 +224,7 @@ namespace LumenStudio
         // ------------------------------------------------------------ Updates
 
         // Bei jedem Release erhoehen; muss zum Tag des Releases passen (v2.2 = "2.2").
-        public const string AppVersion = "2.10";
+        public const string AppVersion = "2.11";
         const string Repo = "RapHuhn2000/FireTV-Clean-Launcher";
         string updateApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
         bool testUpdate;   // nur im Selbsttest: lokale Quelle und ohne Rueckfrage
@@ -643,6 +643,203 @@ namespace LumenStudio
 
         // ------------------------------------------------------------ Anzeige
 
+        // ------------------------------------------------------------ Layout als Vorlage
+        // ZIP mit layout.json und allen Bildern, gleiches Format wie in der Handy-App.
+        // Enthaelt Kacheln, Reihenfolge, Namen, Bilder und Hintergrund; nicht die IP-Adresse oder Schalter.
+
+        const string LayoutFormat = "firetv-clean-launcher-layout";
+        const long LayoutMaxTotal = 200L * 1024 * 1024;
+        const long LayoutMaxJson = 2L * 1024 * 1024;
+
+        static string LayoutImageExtension(string name)
+        {
+            string n = name.ToLowerInvariant();
+            foreach (string ext in new[] { ".png", ".jpg", ".gif", ".webp", ".mp4" }) if (n.EndsWith(ext)) return ext;
+            return n.EndsWith(".jpeg") ? ".jpg" : null;
+        }
+
+        Dictionary<string, object> LayoutTile(Dictionary<string, string> names, Tile t)
+        {
+            var o = new Dictionary<string, object>();
+            o["id"] = t.id; o["mode"] = t.mode ?? "original"; o["color"] = t.color;
+            if (t.title != null) o["title"] = t.title;
+            string entry = LayoutEntry(names, t.image);
+            if (entry != null) o["image"] = entry;
+            else if (t.mode == "image") o["mode"] = "original";
+            return o;
+        }
+
+        static string LayoutEntry(Dictionary<string, string> names, string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            string known;
+            if (!names.TryGetValue(path, out known))
+            {
+                known = "images/" + names.Count + "-" + IOPath.GetFileName(path);
+                names[path] = known;
+            }
+            return known;
+        }
+
+        void SaveLayout(string file)
+        {
+            SaveSettings();
+            var names = new Dictionary<string, string>();
+            var o = new Dictionary<string, object>();
+            o["format"] = LayoutFormat; o["version"] = 1;
+            string background = settings.background ?? "original";
+            string bgImage = LayoutEntry(names, settings.backgroundImage), bgMotion = LayoutEntry(names, settings.backgroundMotion);
+            if (background == "image" && bgImage == null) background = "original";
+            if (background == "motion" && bgMotion == null) background = "original";
+            o["background"] = background;
+            o["backgroundColor"] = settings.backgroundColor ?? "#1B1F2A";
+            o["backgroundBright"] = settings.backgroundBright;
+            if (bgImage != null) o["backgroundImage"] = bgImage;
+            if (bgMotion != null) o["backgroundMotion"] = bgMotion;
+            o["tiles"] = tiles.Select(t => (object)LayoutTile(names, t)).ToList();
+            o["designs"] = designs.Values.Select(t => (object)LayoutTile(names, t)).ToList();
+            string temp = file + ".tmp";
+            using (var stream = File.Create(temp))
+            using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                var json = zip.CreateEntry("layout.json");
+                using (var w = new StreamWriter(json.Open(), new UTF8Encoding(false))) w.Write(new JavaScriptSerializer().Serialize(o));
+                foreach (var pair in names)
+                {
+                    var e = zip.CreateEntry(pair.Value, System.IO.Compression.CompressionLevel.Optimal);
+                    using (var target = e.Open()) using (var source = File.OpenRead(pair.Key)) source.CopyTo(target);
+                }
+            }
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(temp, file);
+        }
+
+        static string Str(Dictionary<string, object> o, string key)
+        {
+            object v;
+            return o.TryGetValue(key, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : null;
+        }
+
+        Tile LayoutRestore(Dictionary<string, object> o, Dictionary<string, string> files)
+        {
+            string id = Str(o, "id");
+            if (string.IsNullOrEmpty(id)) throw new InvalidDataException("Eine Kachel hat keine Kennung.");
+            var t = new Tile { id = id, title = Str(o, "title"), mode = Str(o, "mode") ?? "original", color = Str(o, "color") };
+            AppInfo app;
+            if (t.color == null) t.color = Catalog.Apps.TryGetValue(id, out app) ? app.Color : "#2A2F3B";
+            string image = Str(o, "image");
+            if (image != null)
+            {
+                string local;
+                t.image = files.TryGetValue(image, out local) ? local : null;
+                if (t.image == null && t.mode == "image") t.mode = "original";
+            }
+            return t;
+        }
+
+        void LoadLayout(string file)
+        {
+            Dictionary<string, object> o = null;
+            var files = new Dictionary<string, string>();
+            var created = new List<string>();
+            long total = 0;
+            try
+            {
+                using (var zip = new System.IO.Compression.ZipArchive(File.OpenRead(file), System.IO.Compression.ZipArchiveMode.Read))
+                {
+                    foreach (var e in zip.Entries)
+                    {
+                        if (e.FullName.EndsWith("/")) continue;
+                        total += e.Length;
+                        if (total > LayoutMaxTotal) throw new InvalidDataException("Die Vorlage ist zu groß.");
+                        if (e.FullName == "layout.json")
+                        {
+                            if (e.Length > LayoutMaxJson) throw new InvalidDataException("Die Datei ist keine gültige Vorlage.");
+                            using (var r = new StreamReader(e.Open(), Encoding.UTF8))
+                                o = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(r.ReadToEnd());
+                        }
+                        else if (e.FullName.StartsWith("images/"))
+                        {
+                            string ext = LayoutImageExtension(e.FullName);
+                            if (ext == null) continue;
+                            // Der Name im ZIP wird nie als Pfad benutzt: so kann kein Eintrag woanders landen.
+                            string target = IOPath.Combine(dataDir, "images", Guid.NewGuid().ToString("N") + ext);
+                            created.Add(target);
+                            using (var from = e.Open()) using (var to = File.Create(target)) from.CopyTo(to);
+                            files[e.FullName] = target;
+                        }
+                    }
+                }
+                if (o == null || Str(o, "format") != LayoutFormat || !(o.ContainsKey("tiles") && o["tiles"] is System.Collections.IList))
+                    throw new InvalidDataException("Das ist keine Layout-Vorlage von FireTV Clean Launcher.");
+                var newTiles = new List<Tile>();
+                foreach (var item in (System.Collections.IList)o["tiles"])
+                {
+                    var d = item as Dictionary<string, object>;
+                    if (d == null) throw new InvalidDataException("Die Datei ist keine gültige Vorlage.");
+                    newTiles.Add(LayoutRestore(d, files));
+                }
+                if (newTiles.Count == 0) throw new InvalidDataException("Die Vorlage enthält keine Kacheln.");
+                var newDesigns = new List<Tile>();
+                if (o.ContainsKey("designs") && o["designs"] is System.Collections.IList)
+                    foreach (var item in (System.Collections.IList)o["designs"])
+                    {
+                        var d = item as Dictionary<string, object>;
+                        if (d != null) newDesigns.Add(LayoutRestore(d, files));
+                    }
+                string background = Str(o, "background") ?? "original";
+                string image, motion;
+                files.TryGetValue(Str(o, "backgroundImage") ?? "", out image);
+                files.TryGetValue(Str(o, "backgroundMotion") ?? "", out motion);
+                if (background == "image" && image == null) background = "original";
+                if (background == "motion" && motion == null) background = "original";
+                tiles = newTiles;
+                designs.Clear();
+                foreach (var t in newDesigns) designs[t.id] = t;
+                settings.background = background;
+                settings.backgroundImage = image;
+                settings.backgroundMotion = motion;
+                settings.backgroundColor = Str(o, "backgroundColor") ?? "#1B1F2A";
+                settings.backgroundBright = Str(o, "backgroundBright") == "True";
+                created.Clear();
+            }
+            finally
+            {
+                foreach (string f in created) { try { File.Delete(f); } catch (IOException) { } }
+            }
+            selected = tiles[0];
+            SaveSettings();
+            Refresh();
+        }
+
+        void ChooseLayoutAction(Button anchor)
+        {
+            var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Top };
+            var save = new MenuItem { Header = "Layout speichern…" };
+            var load = new MenuItem { Header = "Layout laden…" };
+            save.Click += delegate
+            {
+                var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Layout-Vorlage|*.zip", FileName = "Lumen-Layout.zip", Title = "Layout speichern" };
+                if (dialog.ShowDialog(Window) != true) return;
+                try { SaveLayout(dialog.FileName); Say("✓ Layout gespeichert. Mit „Layout als Vorlage… → Layout laden“ kannst du es hier oder in der Handy-App wieder öffnen."); }
+                catch (Exception e) { Say("⚠ Speichern nicht möglich: " + e.Message); }
+            };
+            load.Click += delegate
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Layout-Vorlage|*.zip", Title = "Layout laden" };
+                if (dialog.ShowDialog(Window) != true) return;
+                if (!Confirm("Layout laden?\n\nDeine aktuellen Kacheln und der Hintergrund werden durch die Vorlage ersetzt. Die IP-Adresse und die Schalter bleiben.")) return;
+                try { LoadLayout(dialog.FileName); Say("✓ Layout geladen. Es liegt noch nicht auf dem Stick: tippe auf „Auf den Stick übertragen“."); }
+                catch (InvalidDataException e) { Say("⚠ " + e.Message); }
+                catch (IOException e) { Say("⚠ Die Datei kann nicht gelesen werden: " + e.Message); }
+                catch (ArgumentException e) { Say("⚠ Die Datei ist keine gültige Vorlage."); }
+                catch (InvalidOperationException e) { Say("⚠ Die Datei ist keine gültige Vorlage."); }
+            };
+            menu.Items.Add(save);
+            menu.Items.Add(load);
+            menu.IsOpen = true;
+        }
+
         void Refresh()
         {
             var grid = Find<UniformGrid>("TileGrid");
@@ -904,6 +1101,7 @@ namespace LumenStudio
                 string file = IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "Lumen-Diagnose.txt");
                 await Guard(() => Diagnose(file, 30));
             };
+            Find<Button>("LayoutButton").Click += delegate { ChooseLayoutAction(Find<Button>("LayoutButton")); };
             Find<Button>("UninstallButton").Click += async delegate
             {
                 if (Confirm("Original-Startseite wiederherstellen?\n\nLumen wird vom Stick entfernt, Home-Taste und Start gehören wieder Amazon. " +
@@ -992,7 +1190,7 @@ namespace LumenStudio
             busy = value;
             Find<ProgressBar>("Progress").Visibility = value ? Visibility.Visible : Visibility.Hidden;
             Find<CheckBox>("AppsOnlyCheck").IsEnabled = !value;
-            foreach (string name in new[] { "ConnectButton", "SendButton", "InstallButton", "AppsButton", "UninstallButton", "DiagnoseButton", "ResetButton" }) Find<Button>(name).IsEnabled = !value;
+            foreach (string name in new[] { "ConnectButton", "SendButton", "InstallButton", "AppsButton", "UninstallButton", "DiagnoseButton", "LayoutButton", "ResetButton" }) Find<Button>(name).IsEnabled = !value;
             ShowMode();
         }
 

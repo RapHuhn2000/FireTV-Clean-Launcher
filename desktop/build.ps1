@@ -14,7 +14,7 @@ $embed = @{
 }
 $arguments = @("/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/out:$root\dist\LumenStudio.exe",
     "/r:$fx\WPF\PresentationFramework.dll", "/r:$fx\WPF\PresentationCore.dll", "/r:$fx\WPF\WindowsBase.dll",
-    "/r:$fx\System.Xaml.dll", "/r:System.Web.Extensions.dll")
+    "/r:$fx\System.Xaml.dll", "/r:System.Web.Extensions.dll", "/r:System.IO.Compression.dll")
 foreach ($name in $embed.Keys) {
     if (-not (Test-Path $embed[$name])) { throw "Fehlt: $($embed[$name])" }
     $arguments += "/resource:$($embed[$name]),$name"
