@@ -5,7 +5,8 @@
 **Eine aufgeräumte, werbefreie Startseite für Fire TV, gestaltet am PC.**
 *A clean, ad-free home screen for Amazon Fire TV, designed on your PC.*
 
-[**⬇ Lumen Studio herunterladen**](https://github.com/RapHuhn2000/FireTV-Clean-Launcher/releases/latest/download/LumenStudio.exe) ·
+[**⬇ Lumen Studio für Windows**](https://github.com/RapHuhn2000/FireTV-Clean-Launcher/releases/latest/download/LumenStudio.exe) ·
+[**⬇ Lumen Studio für Android**](https://github.com/RapHuhn2000/FireTV-Clean-Launcher/releases/latest/download/LumenStudio.apk) ·
 [Homepage](https://raphuhn2000.github.io/FireTV-Clean-Launcher/) ·
 [Alle Versionen](https://github.com/RapHuhn2000/FireTV-Clean-Launcher/releases)
 
@@ -29,6 +30,7 @@ Das Projekt besteht aus zwei Teilen:
 - **Nur Apps verwalten:** Fire TV bleibt original, du nutzt nur Installieren und Deinstallieren.
 - **Original wiederherstellen:** entfernt Lumen und die Home-Verknüpfung, ohne Werksreset.
 - **Diagnose speichern:** zeichnet auf, was beim Home-Drücken passiert, hilfreich für Fehlermeldungen.
+- **Auch fürs Handy:** `LumenStudio.apk` bietet dieselben Funktionen unterwegs per WLAN (Kacheln und Hintergrund gestalten, Apps holen, auch per APK-Link, und löschen, Original wiederherstellen, Diagnose, Auto-Update). Handy und Stick müssen im selben WLAN sein.
 - **Auto-Update:** Lumen Studio sucht beim Start nach einer neuen Version auf GitHub, prüft die SHA-256-Summe und ersetzt sich nach deiner Bestätigung selbst (abschaltbar, nur ein Abruf der Release-Seite, keine Daten werden gesendet).
 
 Geprüft auf **Fire TV Stick 4K (Fire OS 8)** und **Fire TV Cube 2. Generation (Fire OS 7)**.
@@ -67,7 +69,14 @@ $env:PLATFORM_TOOLS = "C:\pfad\zum\android-sdk\platform-tools"
 .\desktop\build.ps1
 ```
 
-Ergebnis: `dist\lumen.apk` und `dist\LumenStudio.exe`.
+```powershell
+# 3. Handy-App bauen (bettet lumen.apk ein, gleicher Schlüssel, Version = Release-Tag)
+.\phone\build-phone.ps1 -JdkDir "C:\pfad\zum\jdk-17" -SdkDir "C:\pfad\zum\android-sdk" -VersionName 2.4
+```
+
+Ergebnis: `dist\lumen.apk`, `dist\LumenStudio.exe` und `dist\LumenStudio.apk`.
+
+Vor jedem Release prüft `.\release.ps1 -Tag v2.4 -DryRun`, dass EXE, Handy-App und Tag dieselbe Version haben.
 
 **Wichtig:** Der Signaturschlüssel `lumen.keystore` gehört **nicht** ins Repository (steht in `.gitignore`).
 Bewahre ihn sicher auf. Ohne denselben Schlüssel lässt sich eine neue Version nicht über die alte installieren.
