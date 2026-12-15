@@ -29,6 +29,7 @@ Das Projekt besteht aus zwei Teilen:
 - **Nur Apps verwalten:** Fire TV bleibt original, du nutzt nur Installieren und Deinstallieren.
 - **Original wiederherstellen:** entfernt Lumen und die Home-Verknüpfung, ohne Werksreset.
 - **Diagnose speichern:** zeichnet auf, was beim Home-Drücken passiert, hilfreich für Fehlermeldungen.
+- **Auto-Update:** Lumen Studio sucht beim Start nach einer neuen Version auf GitHub, prüft die SHA-256-Summe und ersetzt sich nach deiner Bestätigung selbst (abschaltbar, nur ein Abruf der Release-Seite, keine Daten werden gesendet).
 
 Geprüft auf **Fire TV Stick 4K (Fire OS 8)** und **Fire TV Cube 2. Generation (Fire OS 7)**.
 Geräte mit Vega OS (zum Beispiel Fire TV Stick 4K Select) führen keine Android-Apps aus und gehen nicht.

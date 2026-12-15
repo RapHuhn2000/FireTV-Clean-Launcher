@@ -176,7 +176,11 @@
     <!-- Statuszeile -->
     <Border Grid.Row="1" Grid.ColumnSpan="3" Background="#0F0C22" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="20,10">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Text="© 2026 RapHuhn2000" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+          <CheckBox x:Name="UpdateCheck" Content="Beim Start nach Updates suchen" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="UpdateLink" Text="Version prüfen" FontSize="11" Foreground="#8D90FF" Cursor="Hand" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="VersionText" Text="© 2026 RapHuhn2000" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+        </StackPanel>
         <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="180" Height="6" IsIndeterminate="True"
                      Visibility="Hidden" Foreground="#5EEAD4" Background="#221C44" BorderThickness="0"/>
         <TextBlock x:Name="Status" TextWrapping="Wrap" Text="IP-Adresse eingeben und auf „Verbinden“ klicken."/>

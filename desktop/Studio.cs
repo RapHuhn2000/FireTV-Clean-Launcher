@@ -41,6 +41,7 @@ namespace LumenStudio
         public bool home { get; set; }
         public bool raphlex { get; set; }
         public bool appsOnly { get; set; }
+        public bool noUpdateCheck { get; set; }
         public List<Tile> tiles { get; set; }
         public List<Tile> designs { get; set; }
         public string background { get; set; }   // null/original | image | color
@@ -213,11 +214,145 @@ namespace LumenStudio
             using (var stream = Resource("Studio.xaml")) Window = (Window)XamlReader.Load(stream);
             LoadSettings();
             Wire();
+            WireUpdate();
             LoadCachedApps();
             Refresh();
         }
 
         readonly string ApkPath;
+
+        // ------------------------------------------------------------ Updates
+
+        // Bei jedem Release erhoehen; muss zum Tag des Releases passen (v2.2 = "2.2").
+        public const string AppVersion = "2.3";
+        const string Repo = "RapHuhn2000/FireTV-Clean-Launcher";
+        string updateApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
+        bool testUpdate;   // nur im Selbsttest: lokale Quelle und ohne Rueckfrage
+
+        void WireUpdate()
+        {
+            Find<TextBlock>("VersionText").Text = "Version " + AppVersion + " · © 2026 RapHuhn2000";
+            var box = Find<CheckBox>("UpdateCheck");
+            box.IsChecked = !settings.noUpdateCheck;
+            box.Click += delegate { settings.noUpdateCheck = box.IsChecked != true; SaveSettings(); };
+            Find<TextBlock>("UpdateLink").MouseLeftButtonUp += async delegate { await CheckUpdate(true); };
+        }
+
+        // Beim Start: Reste der alten Version aufraeumen und, wenn gewuenscht, nach Updates sehen.
+        public async Task StartupWork()
+        {
+            string old = Assembly.GetExecutingAssembly().Location + ".old";
+            for (int i = 0; i < 10 && File.Exists(old); i++)
+            {
+                bool wait = false;
+                try { File.Delete(old); } catch (IOException) { wait = true; } catch (UnauthorizedAccessException) { break; }
+                if (wait) await Task.Delay(500);
+            }
+            if (!settings.noUpdateCheck) await CheckUpdate(false);
+        }
+
+        static bool Newer(string tag, out Version found)
+        {
+            Version current = new Version(AppVersion);
+            return Version.TryParse((tag ?? "").TrimStart('v', 'V'), out found) && found > current;
+        }
+
+        async Task CheckUpdate(bool manual)
+        {
+            string tag = null, exeUrl = null, sumsUrl = null;
+            Version latest = null;
+            bool newer = false;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                    string json;
+                    using (var client = new WebClient())
+                    {
+                        client.Headers.Add("User-Agent", "LumenStudio/" + AppVersion);
+                        json = client.DownloadString(updateApi);
+                    }
+                    var release = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+                    tag = release.ContainsKey("tag_name") ? release["tag_name"] as string : null;
+                    newer = Newer(tag, out latest);
+                    var assets = release.ContainsKey("assets") ? release["assets"] as System.Collections.ArrayList : null;
+                    if (assets == null) return;
+                    foreach (Dictionary<string, object> asset in assets)
+                    {
+                        string name = (string)asset["name"], url = (string)asset["browser_download_url"];
+                        if (name == "LumenStudio.exe") exeUrl = url;
+                        if (name == "SHA256SUMS.txt") sumsUrl = url;
+                    }
+                });
+            }
+            catch (Exception)
+            {
+                if (manual) Say("⚠ Die Update-Suche ist fehlgeschlagen. Ist der PC online?");
+                return;
+            }
+            if (!newer)
+            {
+                if (manual) Say("✓ Du hast die neueste Version (" + AppVersion + ").");
+                return;
+            }
+            if (exeUrl == null || sumsUrl == null || !(testUpdate || (exeUrl.StartsWith("https://github.com/" + Repo + "/") && sumsUrl.StartsWith("https://github.com/" + Repo + "/"))))
+            {
+                if (manual) Say("⚠ Version " + latest + " ist da, lässt sich aber nicht automatisch laden. Bitte auf GitHub herunterladen.");
+                return;
+            }
+            if (!testUpdate && !Confirm("Version " + latest + " ist verfügbar (du hast " + AppVersion + ").\n\nJetzt aktualisieren? Das Programm startet danach neu.")) return;
+            await ApplyUpdate(exeUrl, sumsUrl, latest.ToString());
+        }
+
+        async Task ApplyUpdate(string exeUrl, string sumsUrl, string version)
+        {
+            string self = Assembly.GetExecutingAssembly().Location;
+            string folder = IOPath.Combine(dataDir, "update");
+            string download = IOPath.Combine(folder, "LumenStudio.exe");
+            try
+            {
+                Say("Lade Version " + version + " …");
+                await Task.Run(() =>
+                {
+                    Directory.CreateDirectory(folder);
+                    string sums;
+                    using (var client = new WebClient())
+                    {
+                        client.Headers.Add("User-Agent", "LumenStudio/" + AppVersion);
+                        sums = client.DownloadString(sumsUrl);
+                        client.Headers.Add("User-Agent", "LumenStudio/" + AppVersion);
+                        client.DownloadFile(exeUrl, download);
+                    }
+                    // Die Pruefsumme muss zur heruntergeladenen Datei passen, sonst wird nichts ersetzt.
+                    string hash;
+                    using (var sha = SHA256.Create())
+                    using (var stream = File.OpenRead(download))
+                        hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+                    var line = sums.Split('\n').FirstOrDefault(l => l.Contains("LumenStudio.exe"));
+                    if (line == null || !line.Trim().ToLowerInvariant().StartsWith(hash))
+                        throw new AdbException("Die Prüfsumme der Datei stimmt nicht. Das Update wurde nicht eingespielt.");
+                });
+                // Eine laufende EXE laesst sich umbenennen, aber nicht ueberschreiben.
+                string old = self + ".old";
+                if (File.Exists(old)) File.Delete(old);
+                File.Move(self, old);
+                try { File.Move(download, self); }
+                catch (Exception) { File.Move(old, self); throw; }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Say("⚠ In diesem Ordner darf das Programm sich nicht ersetzen. Bitte die neue Version von GitHub laden.");
+                return;
+            }
+            catch (Exception e)
+            {
+                Say("⚠ Update fehlgeschlagen: " + e.Message);
+                return;
+            }
+            Process.Start(self);
+            Window.Close();
+        }
 
         // Namen und Bilder vom letzten Verbinden zeigen, solange noch nicht verbunden ist.
         void LoadCachedApps()
@@ -1623,6 +1758,14 @@ namespace LumenStudio
             Find<TextBox>("IpBox").Text = ip;
             if (mode == "probe" || mode == "bg" || mode == "bgoff" || mode == "rows" || mode == "install" || mode == "store") await Guard(Connect);
             var log = "connect: " + Find<TextBlock>("Status").Text;
+            if (mode == "update")
+            {
+                // screenshot + ".api" enthaelt die Adresse der lokalen Test-Quelle.
+                testUpdate = true;
+                updateApi = File.ReadAllText(screenshot + ".api").Trim();
+                await CheckUpdate(true);
+                return "update: " + Find<TextBlock>("Status").Text;
+            }
             if (mode == "shot")
             {
                 // Nur verbinden und das Fenster speichern, am Stick wird nichts geaendert.
@@ -1756,6 +1899,10 @@ namespace LumenStudio
                     File.WriteAllText(args[2] + ".log", await studio.Test(args[1], args[2], args[3]), Encoding.UTF8);
                     studio.Window.Close();
                 };
+            }
+            else
+            {
+                studio.Window.Loaded += async delegate { await studio.StartupWork(); };
             }
             app.Run(studio.Window);
         }
