@@ -43,7 +43,7 @@
   nav .links a{text-decoration:none;transition:color .2s}
   nav .links a:hover{color:var(--text)}
 
-  .hero{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center;min-height:calc(100vh - 70px);padding:30px 0 60px}
+  .hero{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center;padding:56px 0 24px}
   .rise{opacity:0;transform:translateY(22px);animation:rise .9s var(--ease) forwards}
   .rise:nth-child(2){animation-delay:.12s}.rise:nth-child(3){animation-delay:.24s}.rise:nth-child(4){animation-delay:.36s}.rise:nth-child(5){animation-delay:.48s}
   @keyframes rise{to{opacity:1;transform:none}}
@@ -79,7 +79,8 @@
     background:linear-gradient(115deg,transparent 40%,#ffffff1c 50%,transparent 60%);background-size:250% 100%;animation:sheen 6s ease-in-out infinite}
   @keyframes sheen{0%{background-position:150% 0}60%,100%{background-position:-50% 0}}
 
-  section{padding:84px 0}
+  section{padding:64px 0}
+  .hero+section{padding-top:48px}
   h2{font-size:clamp(28px,3.6vw,40px);font-weight:300;margin:0 0 10px;letter-spacing:-.015em}
   h2+p{color:var(--muted);margin:0 0 42px;max-width:36em}
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
