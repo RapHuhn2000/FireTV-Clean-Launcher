@@ -26,6 +26,8 @@ Das Projekt besteht aus zwei Teilen:
 - **Kacheln gestalten:** per Maus verschieben, umbenennen, eigenes Bild oder Farbe, Apps hinzufügen, dritte Reihe ab der 9. App.
 - **Hintergrund:** Original, eigenes Bild, Farbe, **GIF oder MP4** (animiert, bis 30 MB).
 - **Home-Taste und Autostart:** Lumen ersetzt die Amazon-Startseite beim Start und bei Home.
+- **Layouts als Vorlage:** Design (Kacheln, Hintergrund) speichern, weitergeben und wieder laden, am PC und am Handy.
+- **Ruhiger Look:** PC- und Handy-App im warmen, dunklen Stil mit weichen Bewegungen.
 - **Apps holen und löschen:** Appstore-Seiten öffnen, APK-Dateien vom PC installieren, selbst installierte Apps entfernen.
 - **Nur Apps verwalten:** Fire TV bleibt original, du nutzt nur Installieren und Deinstallieren.
 - **Original wiederherstellen:** entfernt Lumen und die Home-Verknüpfung, ohne Werksreset.
@@ -33,7 +35,7 @@ Das Projekt besteht aus zwei Teilen:
 - **Auch fürs Handy:** `LumenStudio.apk` bietet dieselben Funktionen unterwegs per WLAN (Kacheln und Hintergrund gestalten, Apps holen, auch per APK-Link, und löschen, Original wiederherstellen, Diagnose, Auto-Update). Handy und Stick müssen im selben WLAN sein.
 - **Auto-Update:** Lumen Studio sucht beim Start nach einer neuen Version auf GitHub, prüft die SHA-256-Summe und ersetzt sich nach deiner Bestätigung selbst (abschaltbar, nur ein Abruf der Release-Seite, keine Daten werden gesendet).
 
-Geprüft auf **Fire TV Stick 4K (Fire OS 8)** und **Fire TV Cube 2. Generation (Fire OS 7)**.
+Geprüft auf **Fire TV Stick 4K (Fire OS 8)**, **Fire TV Cube 2. Generation (Fire OS 7)** und **Fire TV Stick 4K 1. Generation (Fire OS 6)**.
 Geräte mit Vega OS (zum Beispiel Fire TV Stick 4K Select) führen keine Android-Apps aus und gehen nicht.
 
 ## Schnellstart
@@ -51,8 +53,10 @@ Geräte mit Vega OS (zum Beispiel Fire TV Stick 4K Select) führen keine Android
 - Fire OS erlaubt keinen anderen Home-Bildschirm. Lumen legt sich deshalb über die Amazon-Startseite, sobald diese
   erscheint (über einen Bedienungshilfe-Dienst, der nur erfährt, welches Fenster aufgeht, und keine Inhalte liest).
   Dabei sieht man kurz Schwarz oder den Hintergrund. Ein Firmware-Update kann diesen Weg sperren.
-- Auf Geräten mit Android 9 oder älter (zum Beispiel der Cube) hält das System nach Home jeden App-Start rund
-  5 Sekunden zurück. Lumen überbrückt das mit seinem Hintergrundbild.
+- Auf Geräten mit Android 9 oder älter (zum Beispiel der Cube oder der Stick 4K der 1. Generation) hält das System nach Home
+  jeden App-Start rund 5 Sekunden zurück. Lumen überbrückt das mit seinem Hintergrundbild. Auf Fire OS 6 bleibt die
+  Bedienungshilfe nicht eingeschaltet; dort erkennt ein kleiner Hintergrunddienst über die Nutzungsdaten, dass die
+  Amazon-Startseite aufgeht (er liest keine Inhalte).
 - Still aus dem Appstore installieren geht per ADB nicht; Lumen Studio öffnet die Seite, du drückst „Herunterladen“.
 
 ## Selbst bauen
