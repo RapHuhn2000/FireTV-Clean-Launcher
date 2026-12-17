@@ -65,7 +65,7 @@ import java.util.regex.Pattern;
 public class StudioActivity extends Activity implements TvPreview.Host {
     static final int REQ_TILE = 1, REQ_BG = 2, REQ_MOTION = 3, REQ_APK = 4, REQ_DIAG = 5, REQ_LAYOUT_SAVE = 6, REQ_LAYOUT_LOAD = 7;
     static final long MOTION_LIMIT = 30L * 1024 * 1024;
-    static final int BG = 0xFF0B0A18, PANEL = 0xFF141029, FIELD = 0xFF221C44, TEXT = 0xFFEFF3FF, MUTED = 0xFF8C96BC;
+    static final int BG = 0xFF15101E, PANEL = 0xFF1F1931, FIELD = 0xFF2B2342, TEXT = 0xFFF5EFE8, MUTED = 0xFFB8ABC4, ACCENT = 0xFFF2A65A, ROSE = 0xFFE88FB0;
 
     interface Job { void run() throws Exception; }
 
@@ -201,15 +201,30 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         b.setTextSize(14);
         b.setStateListAnimator(null);
         if (primary) {
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF6E72FF, 0xFF4C4FD8});
-            g.setCornerRadius(dp(12));
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {ACCENT, ROSE});
+            g.setCornerRadius(dp(14));
             b.setBackground(g);
+            b.setTextColor(0xFF2A1608);
+            b.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         } else {
-            b.setBackground(rounded(FIELD, 10));
+            b.setBackground(rounded(FIELD, 12));
         }
         b.setMinHeight(dp(46));
         b.setMinimumHeight(dp(46));
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        // Weiche Bewegung beim Antippen.
+        b.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                int a = e.getActionMasked();
+                if (a == android.view.MotionEvent.ACTION_DOWN) {
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
+                } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(180)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+                }
+                return false;
+            }
+        });
         return b;
     }
 
@@ -246,7 +261,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
             g.setColor(Color.parseColor(hex));
-            g.setStroke(dp(1), 0x55A9B8FF);
+            g.setStroke(dp(1), 0x55E8C9B0);
             dot.setBackground(g);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(28), 1f);
             p.rightMargin = dp(6);
@@ -268,13 +283,17 @@ public class StudioActivity extends Activity implements TvPreview.Host {
     private void build() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF1B1328, 0xFF15101E, 0xFF110D1C}));
 
         ScrollView scroll = new ScrollView(this);
         FrameLayout holder = new FrameLayout(this);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(14), dp(18), dp(14), dp(24));
+        content.setAlpha(0f);
+        content.setTranslationY(dp(12));
+        content.animate().alpha(1f).translationY(0f).setDuration(420)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         holder.addView(content, new FrameLayout.LayoutParams(Math.min(dp(640), screenWidth), -2, Gravity.CENTER_HORIZONTAL));
         scroll.addView(holder);
@@ -291,7 +310,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         ipBox = new EditText(this);
         ipBox.setText(model.ip);
         ipBox.setHint("192.168.178.50");
-        ipBox.setHintTextColor(0x66EFF3FF);
+        ipBox.setHintTextColor(0x66F5EFE8);
         ipBox.setTextColor(TEXT);
         // Normale Tastatur (mit Punkt-Taste), ohne Autokorrektur; die Zahlentastatur mancher Handys hat nur ein Komma.
         ipBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -312,7 +331,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
                 + "Handy und Stick müssen im selben WLAN sein.", 12.5f, MUTED);
         hint.setLineSpacing(0, 1.15f);
         hint.setVisibility(View.GONE);
-        final TextView helpLink = label("Hilfe zur Verbindung ▾", 12.5f, 0xFF8D90FF);
+        final TextView helpLink = label("Hilfe zur Verbindung ▾", 12.5f, ACCENT);
         helpLink.setPadding(0, dp(10), 0, dp(4));
         helpLink.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -477,7 +496,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         auto.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { model.noUpdateCheck = !auto.isChecked(); saveSettings(); }
         });
-        TextView check = label("Jetzt nach Updates suchen", 12, 0xFF8D90FF);
+        TextView check = label("Jetzt nach Updates suchen", 12, ACCENT);
         check.setPadding(0, dp(6), 0, dp(6));
         check.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { updater.check(true); } });
         foot.addView(auto);
@@ -488,7 +507,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         // Statuszeile
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
-        bar.setBackgroundColor(0xFF0F0C22);
+        bar.setBackgroundColor(0xFF110D1C);
         bar.setPadding(dp(16), dp(10), dp(16), dp(10));
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);

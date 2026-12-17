@@ -177,7 +177,7 @@ namespace LumenStudio
         const string Provider = "content://de.lumen.launcher.config";
         const string Raphlex = "dev.raphuhn2000.raphlex";
         const int ApkVersion = 21;
-        static readonly string[] Palette = { "#3B3F8F", "#5B5FE0", "#12587A", "#0F766E", "#156B37", "#8C1018", "#B3261E", "#9A5B00", "#6441A5", "#2A2F3B" };
+        static readonly string[] Palette = { "#3B3F8F", "#F2A65A", "#12587A", "#0F766E", "#156B37", "#8C1018", "#B3261E", "#9A5B00", "#6441A5", "#2A2F3B" };
 
         public Window Window;
         readonly string dataDir;
@@ -224,7 +224,7 @@ namespace LumenStudio
         // ------------------------------------------------------------ Updates
 
         // Bei jedem Release erhoehen; muss zum Tag des Releases passen (v2.2 = "2.2").
-        public const string AppVersion = "2.12";
+        public const string AppVersion = "2.13";
         const string Repo = "RapHuhn2000/FireTV-Clean-Launcher";
         string updateApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
         bool testUpdate;   // nur im Selbsttest: lokale Quelle und ohne Rueckfrage
@@ -509,7 +509,7 @@ namespace LumenStudio
                 grid.Background = Gradient(missing ? "#22262F" : tile.color);
                 string label = tile.id == Catalog.Settings && tile.mode != "color" ? "☰  " + Name(tile) : Name(tile);
                 if (missing) label += "\nNicht installiert";
-                grid.Children.Add(Text(label, missing ? 15 : 20, missing ? Hex("#8D93A1") : Brushes.White));
+                grid.Children.Add(Text(label, missing ? 15 : 20, missing ? Hex("#B8ABC4") : Brushes.White));
             }
             return grid;
         }
@@ -605,7 +605,7 @@ namespace LumenStudio
             foreach (string value in Palette)
             {
                 string color = value;
-                var dot = new Ellipse { Width = 22, Height = 22, Fill = Hex(color), Stroke = Hex("#55A9B8FF"), Margin = new Thickness(0, 0, 7, 8), Cursor = Cursors.Hand };
+                var dot = new Ellipse { Width = 22, Height = 22, Fill = Hex(color), Stroke = Hex("#55E8C9B0"), Margin = new Thickness(0, 0, 7, 8), Cursor = Cursors.Hand };
                 dot.MouseLeftButtonUp += delegate { settings.background = "color"; settings.backgroundColor = color; ShowBackground(); };
                 swatches.Children.Add(dot);
             }
@@ -863,13 +863,13 @@ namespace LumenStudio
             var ring = new Border
             {
                 CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(4),
-                BorderBrush = active ? Hex("#6E8BFF") : Brushes.Transparent,
+                BorderBrush = active ? Hex("#F2A65A") : Brushes.Transparent,
                 Child = compact ? (UIElement)new Viewbox { Width = 164, Height = 92, Child = face } : face,
                 HorizontalAlignment = HorizontalAlignment.Center
             };
             var panel = new StackPanel { Margin = new Thickness(6, compact ? 2 : 6, 6, compact ? 2 : 6), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             panel.Children.Add(ring);
-            var caption = Text(Name(tile), 14, active ? Brushes.White : Hex("#8D93A1"));
+            var caption = Text(Name(tile), 14, active ? Brushes.White : Hex("#B8ABC4"));
             caption.Margin = new Thickness(0, compact ? 2 : 6, 0, 0);
             caption.TextWrapping = TextWrapping.NoWrap;
             panel.Children.Add(caption);
@@ -957,7 +957,7 @@ namespace LumenStudio
             list.Items.Clear();
             var available = Available();
             foreach (string id in available)
-                list.Items.Add(new ListBoxItem { Content = DefaultName(id), Tag = id, Padding = new Thickness(8, 5, 8, 5), Foreground = Hex("#EFF3FF") });
+                list.Items.Add(new ListBoxItem { Content = DefaultName(id), Tag = id, Padding = new Thickness(8, 5, 8, 5), Foreground = Hex("#F5EFE8") });
             if (available.Count == 0)
                 list.Items.Add(new ListBoxItem { Content = loadedFromStick ? "Alle Apps liegen schon drauf." : "Erst verbinden, dann erscheinen deine Apps.", IsEnabled = false });
         }
@@ -1047,7 +1047,7 @@ namespace LumenStudio
             foreach (string value in Palette)
             {
                 string color = value;
-                var dot = new Ellipse { Width = 24, Height = 24, Fill = Hex(color), Stroke = Hex("#55A9B8FF"), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand };
+                var dot = new Ellipse { Width = 24, Height = 24, Fill = Hex(color), Stroke = Hex("#55E8C9B0"), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand };
                 dot.MouseLeftButtonUp += delegate { selected.color = color; selected.mode = "color"; Refresh(); };
                 swatches.Children.Add(dot);
             }
@@ -1108,6 +1108,14 @@ namespace LumenStudio
                     "Kein Werksreset: deine Apps und Anmeldungen bleiben. Deine Kacheln bleiben hier im Programm gespeichert.")) await Guard(Uninstall);
             };
             Window.Closing += delegate { SaveSettings(); };
+            // Sanftes Einblenden beim Start.
+            Find<Grid>("Root").Opacity = 0;
+            Window.Loaded += delegate
+            {
+                var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(420));
+                fade.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+                Find<Grid>("Root").BeginAnimation(UIElement.OpacityProperty, fade);
+            };
             Find<Button>("MinButton").Click += delegate { Window.WindowState = WindowState.Minimized; };
             Find<Button>("MaxButton").Click += delegate { Window.WindowState = Window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; };
             Find<Button>("CloseButton").Click += delegate { Window.Close(); };
@@ -1810,29 +1818,29 @@ namespace LumenStudio
             var dialog = new Window
             {
                 Title = "Apps holen", Width = 460, Height = 620, Owner = Window,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Hex("#141029"),
-                Foreground = Hex("#EFF3FF"), FontFamily = Window.FontFamily
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Hex("#1B1528"),
+                Foreground = Hex("#F5EFE8"), FontFamily = Window.FontFamily
             };
             dialog.Resources.MergedDictionaries.Add(Window.Resources);
 
-            var list = new ListBox { Background = Hex("#0F0C22"), Foreground = Hex("#EFF3FF"), BorderBrush = Hex("#33A9B8FF") };
+            var list = new ListBox { Background = Hex("#110D1C"), Foreground = Hex("#F5EFE8"), BorderBrush = Hex("#33E8C9B0") };
             for (int i = 0; i < StoreApps.GetLength(0); i++)
             {
                 string name = StoreApps[i, 0], package = StoreApps[i, 1];
                 list.Items.Add(new ListBoxItem
                 {
                     Content = name + (installed.ContainsKey(package) ? "   ✓ installiert" : ""),
-                    Tag = package, Padding = new Thickness(10, 6, 10, 6), Foreground = Hex("#EFF3FF")
+                    Tag = package, Padding = new Thickness(10, 6, 10, 6), Foreground = Hex("#F5EFE8")
                 });
             }
 
             var hint = new TextBlock
             {
                 Text = "App wählen, dann öffnet sich ihre Appstore-Seite auf dem Fernseher. Dort „Herunterladen“ drücken.",
-                TextWrapping = TextWrapping.Wrap, Foreground = Hex("#8C96BC"), Margin = new Thickness(0, 0, 0, 12)
+                TextWrapping = TextWrapping.Wrap, Foreground = Hex("#B8ABC4"), Margin = new Thickness(0, 0, 0, 12)
             };
             var bottom = new StackPanel();
-            bottom.Children.Add(new TextBlock { Text = "Andere App: Link von amazon.de oder Paketname", Foreground = Hex("#8C96BC"), Margin = new Thickness(0, 12, 0, 6) });
+            bottom.Children.Add(new TextBlock { Text = "Andere App: Link von amazon.de oder Paketname", Foreground = Hex("#B8ABC4"), Margin = new Thickness(0, 12, 0, 6) });
             var other = new TextBox();
             var open = new Button { Content = "Auf dem Fernseher öffnen", Margin = new Thickness(0, 8, 0, 0) };
             var browse = new Button { Content = "Im Appstore stöbern (Launcher pausiert)", Margin = new Thickness(0, 16, 0, 0) };
@@ -1953,27 +1961,27 @@ namespace LumenStudio
                 if (!loadedFromStick || loadedIp != ip) return;
             }
 
-            var list = new ListBox { Background = Hex("#0F0C22"), Foreground = Hex("#EFF3FF"), BorderBrush = Hex("#33A9B8FF") };
+            var list = new ListBox { Background = Hex("#110D1C"), Foreground = Hex("#F5EFE8"), BorderBrush = Hex("#33E8C9B0") };
             foreach (string package in removable)
             {
                 var row = new StackPanel();
                 row.Children.Add(new TextBlock { Text = installed[package], FontSize = 14 });
-                row.Children.Add(new TextBlock { Text = package, FontSize = 11, Foreground = Hex("#8C96BC") });
+                row.Children.Add(new TextBlock { Text = package, FontSize = 11, Foreground = Hex("#B8ABC4") });
                 list.Items.Add(new ListBoxItem { Content = row, Tag = package, Padding = new Thickness(10, 6, 10, 6) });
             }
 
             var dialog = new Window
             {
                 Title = "Apps vom Stick deinstallieren", Width = 460, Height = 560, Owner = Window,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Hex("#141029"),
-                Foreground = Hex("#EFF3FF"), FontFamily = Window.FontFamily
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Hex("#1B1528"),
+                Foreground = Hex("#F5EFE8"), FontFamily = Window.FontFamily
             };
             dialog.Resources.MergedDictionaries.Add(Window.Resources);
 
             var hint = new TextBlock
             {
                 Text = "Nur selbst installierte Apps. Die System-Apps von Amazon (auch Prime Video) bleiben geschützt.",
-                TextWrapping = TextWrapping.Wrap, Foreground = Hex("#8C96BC"), Margin = new Thickness(0, 0, 0, 12)
+                TextWrapping = TextWrapping.Wrap, Foreground = Hex("#B8ABC4"), Margin = new Thickness(0, 0, 0, 12)
             };
             var remove = new Button { Content = "Ausgewählte App deinstallieren…", Margin = new Thickness(0, 12, 0, 0), IsEnabled = false };
             list.SelectionChanged += delegate { remove.IsEnabled = list.SelectedItem != null; };

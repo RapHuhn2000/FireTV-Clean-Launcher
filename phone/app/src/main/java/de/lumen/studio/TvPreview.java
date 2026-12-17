@@ -98,7 +98,7 @@ final class TvPreview extends View {
         canvas.save();
         canvas.clipPath(round);
         if (background != null) canvas.drawBitmap(background, null, new RectF(0, 0, getWidth(), getHeight()), paint);
-        text.setColor(0xCCEFF3FF);
+        text.setColor(0xCCF5EFE8);
         text.setTextAlign(Paint.Align.RIGHT);
         text.setTextSize(30 * s);
         canvas.drawText(new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date()), 912 * s, 62 * s, text);
@@ -132,12 +132,12 @@ final class TvPreview extends View {
                 Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
                 ring.setStyle(Paint.Style.STROKE);
                 ring.setStrokeWidth(4 * s * (cw / (216 * s)));
-                ring.setColor(dragging ? 0xFFFFC857 : 0xFF6E8BFF);
+                ring.setColor(dragging ? 0xFFFFC857 : 0xFFF2A65A);
                 canvas.drawRoundRect(new RectF(x - ring.getStrokeWidth() / 2, y - ring.getStrokeWidth() / 2,
                         x + faceW + ring.getStrokeWidth() / 2, y + faceH + ring.getStrokeWidth() / 2),
                         radius + 2 * s, radius + 2 * s, ring);
             }
-            text.setColor(active ? 0xFFFFFFFF : 0xFF8D93A1);
+            text.setColor(active ? 0xFFFFFFFF : 0xFFB8ABC4);
             text.setTextSize(14 * s * (cw / (216 * s)));
             String name = host.name(tile);
             if (name.length() > 20) name = name.substring(0, 19) + "\u2026";

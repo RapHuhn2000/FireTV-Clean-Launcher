@@ -18,7 +18,7 @@ final class Model {
     static final String SETTINGS = "settings";
     static final String CUSTOM = "pkg:";
     static final String[] IDS = {"youtube", "twitch", "disney", "netflix", "spotify", "prime", "raphlex", SETTINGS};
-    static final String[] PALETTE = {"#3B3F8F", "#5B5FE0", "#12587A", "#0F766E", "#156B37", "#8C1018", "#B3261E", "#9A5B00", "#6441A5", "#2A2F3B"};
+    static final String[] PALETTE = {"#3B3F8F", "#F2A65A", "#12587A", "#0F766E", "#156B37", "#8C1018", "#B3261E", "#9A5B00", "#6441A5", "#2A2F3B"};
 
     static final class App {
         final String label, color;
