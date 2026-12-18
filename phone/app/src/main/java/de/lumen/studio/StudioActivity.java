@@ -86,6 +86,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
     private String pendingDiagnose;
 
     private EditText ipBox, titleBox;
+    private LinearLayout foundBox;
     private Switch appsOnlySwitch, homeSwitch, raphlexSwitch, dimSwitch;
     private TvPreview preview;
     private RadioButton modeOriginal, modeImage, modeColor;
@@ -318,6 +319,13 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         ipBox.setBackground(rounded(FIELD, 10));
         ipBox.setPadding(dp(12), dp(10), dp(12), dp(10));
         connect.addView(ipBox, full(0));
+        Button searchButton = button("Sticks im WLAN suchen", false);
+        actionButtons.add(searchButton);
+        connect.addView(searchButton, full(10));
+        foundBox = new LinearLayout(this);
+        foundBox.setOrientation(LinearLayout.VERTICAL);
+        connect.addView(foundBox, full(0));
+        searchButton.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { searchSticks(); } });
         Button connectButton = button("Verbinden", false);
         actionButtons.add(connectButton);
         connect.addView(connectButton, full(10));
@@ -1064,6 +1072,40 @@ public class StudioActivity extends Activity implements TvPreview.Host {
     }
 
     // ------------------------------------------------------------------ Verbinden
+
+    /** Sucht im WLAN nach Geraeten mit offenem ADB-Port und zeigt sie als antippbare Liste; Antippen verbindet. */
+    private void searchSticks() {
+        foundBox.removeAllViews();
+        final String own = NetScan.ownAddress();
+        if (own == null) { say("⚠ Kein WLAN gefunden. Handy und Stick müssen im selben WLAN sein."); return; }
+        final List<NetScan.Found> found = new ArrayList<NetScan.Found>();
+        say("Suche Sticks im WLAN (" + NetScan.prefix(own) + "x) …");
+        run(new Job() {
+            @Override public void run() throws Exception { found.addAll(NetScan.scan(own, 400)); }
+        }, new Runnable() {
+            @Override public void run() {
+                if (found.isEmpty()) {
+                    say("Kein Stick gefunden. Ist der Stick an, im selben WLAN und ADB-Debugging eingeschaltet? Sonst die IP von Hand eingeben.");
+                    return;
+                }
+                say(found.size() == 1 ? "1 Gerät gefunden. Tippe darauf zum Verbinden."
+                        : found.size() + " Geräte gefunden. Tippe auf deinen Stick zum Verbinden.");
+                for (final NetScan.Found f : found) {
+                    String text = (f.name != null ? f.name : "Unbekannter Name") + "  ·  " + f.ip;
+                    Button b = button(text, false);
+                    b.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            ipBox.setText(f.ip);
+                            foundBox.removeAllViews();
+                            connect();
+                        }
+                    });
+                    actionButtons.add(b);
+                    foundBox.addView(b, full(6));
+                }
+            }
+        });
+    }
 
     private void connect() {
         final String ip = ip();
