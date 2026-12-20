@@ -171,6 +171,8 @@
 
           <TextBlock Style="{StaticResource Heading}" Text="IP-ADRESSE DES STICKS"/>
           <TextBox x:Name="IpBox"/>
+          <Button x:Name="ScanButton" Content="Netzwerk scannen" Margin="0,10,0,0"/>
+          <StackPanel x:Name="ScanList"/>
           <Button x:Name="ConnectButton" Content="Verbinden" Margin="0,10,0,0"/>
           <CheckBox x:Name="AppsOnlyCheck" Margin="0,12,0,0">
             <TextBlock Text="Nur Apps verwalten (Fire TV bleibt original)" TextWrapping="Wrap"/>

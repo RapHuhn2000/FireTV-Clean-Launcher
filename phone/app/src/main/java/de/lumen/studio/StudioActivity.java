@@ -86,6 +86,9 @@ public class StudioActivity extends Activity implements TvPreview.Host {
     private String pendingDiagnose;
 
     private EditText ipBox, titleBox;
+    private Button scanButton;
+    private boolean scanning;
+    private LinearLayout scanList;
     private Switch appsOnlySwitch, homeSwitch, raphlexSwitch, dimSwitch;
     private TvPreview preview;
     private RadioButton modeOriginal, modeImage, modeColor;
@@ -318,6 +321,11 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         ipBox.setBackground(rounded(FIELD, 10));
         ipBox.setPadding(dp(12), dp(10), dp(12), dp(10));
         connect.addView(ipBox, full(0));
+        scanButton = button("Netzwerk scannen", false);
+        connect.addView(scanButton, full(8));
+        scanList = new LinearLayout(this);
+        scanList.setOrientation(LinearLayout.VERTICAL);
+        connect.addView(scanList, full(0));
         Button connectButton = button("Verbinden", false);
         actionButtons.add(connectButton);
         connect.addView(connectButton, full(10));
@@ -519,6 +527,7 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         setContentView(root);
 
         connectButton.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { connect(); } });
+        scanButton.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { scanNetwork(); } });
         sendButton.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { applyTitle(); send(); } });
         store.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showStore(); } });
         apps.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showApps(); } });
@@ -1061,6 +1070,47 @@ public class StudioActivity extends Activity implements TvPreview.Host {
         if (!tiles.isEmpty()) model.tiles = tiles;
         if (home) homeSwitch.setChecked(true);
         selected = null;
+    }
+
+    // ------------------------------------------------------------------ Netzwerk scannen
+
+    private void scanNetwork() {
+        if (busy || scanning) return;
+        scanning = true;
+        scanButton.setEnabled(false);
+        scanButton.setText("Scanne …");
+        scanList.removeAllViews();
+        say("Suche Fire-TV-Sticks im Netzwerk …");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                List<NetScan.Found> found = null;
+                String error = null;
+                try { found = NetScan.scan(); } catch (Exception e) { error = "⚠ Scan fehlgeschlagen: " + e.getMessage(); }
+                final List<NetScan.Found> result = found;
+                final String err = error;
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        scanning = false;
+                        scanButton.setEnabled(true);
+                        scanButton.setText("Netzwerk scannen");
+                        if (err != null) { say(err); return; }
+                        if (result.isEmpty()) {
+                            say("Kein Gerät gefunden. Ist der Stick an, im selben WLAN und ADB-Debugging eingeschaltet?");
+                            return;
+                        }
+                        say(result.size() + (result.size() == 1 ? " Gerät gefunden. Zum Verbinden antippen." : " Geräte gefunden. Zum Verbinden antippen."));
+                        for (final NetScan.Found f : result) {
+                            Button b = button(f.name + "  ·  " + f.ip, false);
+                            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                            b.setOnClickListener(new View.OnClickListener() {
+                                @Override public void onClick(View v) { ipBox.setText(f.ip); connect(); }
+                            });
+                            scanList.addView(b, full(6));
+                        }
+                    }
+                });
+            }
+        }, "netscan").start();
     }
 
     // ------------------------------------------------------------------ Verbinden

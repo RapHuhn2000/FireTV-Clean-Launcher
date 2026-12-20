@@ -7,6 +7,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -1081,6 +1083,7 @@ namespace LumenStudio
                 Refresh();
             };
             Find<Button>("ConnectButton").Click += async delegate { await Guard(Connect); };
+            Find<Button>("ScanButton").Click += async delegate { await ScanNetwork(); };
             Find<Button>("SendButton").Click += async delegate { ApplyTitle(); await Guard(Send); };
             Find<Button>("AppsButton").Click += async delegate
             {
@@ -1208,7 +1211,7 @@ namespace LumenStudio
             busy = value;
             Find<ProgressBar>("Progress").Visibility = value ? Visibility.Visible : Visibility.Hidden;
             Find<CheckBox>("AppsOnlyCheck").IsEnabled = !value;
-            foreach (string name in new[] { "ConnectButton", "SendButton", "InstallButton", "AppsButton", "UninstallButton", "DiagnoseButton", "LayoutButton", "ResetButton" }) Find<Button>(name).IsEnabled = !value;
+            foreach (string name in new[] { "ConnectButton", "ScanButton", "SendButton", "InstallButton", "AppsButton", "UninstallButton", "DiagnoseButton", "LayoutButton", "ResetButton" }) Find<Button>(name).IsEnabled = !value;
             ShowMode();
         }
 
@@ -1366,6 +1369,96 @@ namespace LumenStudio
                 }
             }
             throw new AdbException("Übertragen fehlgeschlagen (" + path.TrimStart('/') + "). Bitte Stick und WLAN prüfen und noch einmal versuchen. " + result);
+        }
+
+        bool scanning;
+
+        // Sucht Geraete mit offenem ADB-Port (5555) im lokalen Netz und zeigt sie mit Hostname und IP an.
+        async Task ScanNetwork()
+        {
+            if (busy || scanning) return;
+            scanning = true;
+            var button = Find<Button>("ScanButton");
+            var list = Find<StackPanel>("ScanList");
+            button.IsEnabled = false;
+            button.Content = "Scanne …";
+            list.Children.Clear();
+            Say("Suche Fire-TV-Sticks im Netzwerk …");
+            try
+            {
+                List<string[]> found = await Task.Run(() => ScanSticks());
+                if (found.Count == 0)
+                {
+                    Say("Kein Gerät gefunden. Ist der Stick an, im selben WLAN und ADB-Debugging eingeschaltet?");
+                    return;
+                }
+                Say(found.Count + (found.Count == 1 ? " Gerät gefunden. Zum Verbinden anklicken." : " Geräte gefunden. Zum Verbinden anklicken."));
+                foreach (string[] device in found)
+                {
+                    string ip = device[1];
+                    var item = new Button { Content = device[0] + "  ·  " + ip, Margin = new Thickness(0, 6, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Left };
+                    item.Click += async delegate
+                    {
+                        Find<TextBox>("IpBox").Text = ip;
+                        await Guard(Connect);
+                    };
+                    list.Children.Add(item);
+                }
+            }
+            catch (Exception e) { Say("⚠ Scan fehlgeschlagen: " + e.Message); }
+            finally
+            {
+                scanning = false;
+                button.IsEnabled = true;
+                button.Content = "Netzwerk scannen";
+            }
+        }
+
+        static List<string[]> ScanSticks()
+        {
+            var prefixes = new HashSet<string>();
+            foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                foreach (UnicastIPAddressInformation ua in ni.GetIPProperties().UnicastAddresses)
+                {
+                    if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                    string[] p = ua.Address.ToString().Split('.');
+                    if (p[0] == "169" || p[0] == "127") continue;
+                    prefixes.Add(p[0] + "." + p[1] + "." + p[2] + ".");
+                }
+            }
+            var ips = prefixes.SelectMany(prefix => Enumerable.Range(1, 254).Select(i => prefix + i)).ToList();
+            var open = new System.Collections.Concurrent.ConcurrentBag<string>();
+            Parallel.ForEach(ips, new ParallelOptions { MaxDegreeOfParallelism = 64 }, ip =>
+            {
+                try
+                {
+                    using (var client = new TcpClient())
+                    {
+                        Task connect = client.ConnectAsync(ip, 5555);
+                        if (connect.Wait(700) && client.Connected) open.Add(ip);
+                    }
+                }
+                catch { }
+            });
+            var result = new List<string[]>();
+            foreach (string ip in open)
+            {
+                string name = "";
+                try
+                {
+                    Task<IPHostEntry> lookup = Dns.GetHostEntryAsync(ip);
+                    if (lookup.Wait(2000)) name = lookup.Result.HostName ?? "";
+                }
+                catch { }
+                if (name == ip) name = "";
+                int dot = name.IndexOf('.');
+                if (dot > 0) name = name.Substring(0, dot);
+                result.Add(new[] { name.Length == 0 ? "Unbekanntes Gerät" : name, ip });
+            }
+            Func<string[], bool> fire = d => { string l = d[0].ToLowerInvariant(); return l.Contains("amazon") || l.Contains("fire") || l.StartsWith("aft"); };
+            return result.OrderBy(d => fire(d) ? 0 : 1).ThenBy(d => IPAddress.Parse(d[1]).GetAddressBytes().Aggregate(0L, (n, b) => n * 256 + b)).ToList();
         }
 
         async Task Connect()
